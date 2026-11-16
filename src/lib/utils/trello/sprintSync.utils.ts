@@ -21,6 +21,7 @@ import {
   NORMALIZED_TRELLO_MIKE_HOLD_LIST_NAME,
   TRELLO_ALL_BOARDS_LIST_NAMES,
   TRELLO_FOR_PLANNING_LIST_NAME,
+  trelloListNameIncludes,
 } from "./trello.listNames";
 import {
   clearSprintTaskScores,
@@ -108,10 +109,6 @@ const PLANNING_SP_TYPE_LIST_NAMES = new Set([
 const PLANNING_SPRINT_PLANNED_LIST_NAMES = new Set([
   NORMALIZED_TRELLO_FOR_PLANNING_LIST_NAME,
   "planning",
-  "current sprint",
-  "in development",
-]);
-const ADHOC_SYNC_LIST_NAMES = new Set([
   "current sprint",
   "in development",
 ]);
@@ -221,6 +218,7 @@ type ExistingTaskRow = {
   id: string;
   sprint_id: string;
   trello_card_id: string;
+  trello_list_name?: string | null;
   sp_type: TaskRow["sp_type"];
   is_completed: TaskRow["is_completed"];
 };
@@ -353,7 +351,9 @@ function hasCardLabel(card: TrelloSprintCard, label: string): boolean {
 }
 
 function isAdhocCard(card: TrelloSprintCard): boolean {
-  return card.labels.some((item) => isAdhocLabelName(item.name));
+  const labels = Array.isArray(card.labels) ? card.labels : [];
+
+  return labels.some((item) => isAdhocLabelName(item?.name ?? ""));
 }
 
 function isAdhocLabelName(labelName: string): boolean {
@@ -361,7 +361,10 @@ function isAdhocLabelName(labelName: string): boolean {
 }
 
 function isAdhocSyncList(listName?: string | null): boolean {
-  return ADHOC_SYNC_LIST_NAMES.has(normalizeLabel(listName ?? ""));
+  return (
+    trelloListNameIncludes(listName, "current sprint") ||
+    trelloListNameIncludes(listName, "in development")
+  );
 }
 
 function isEligibleAdhocSyncCard(
@@ -387,6 +390,11 @@ function buildActiveSyncCardSet(
   const cardsById = new Map<string, TrelloSprintCard>();
 
   for (const card of trelloCards) {
+    if (trelloListNameIncludes(card.list.name, "blocked")) {
+      cardsById.set(card.id, card);
+      continue;
+    }
+
     if (!hasTrelloCardMember(card, requiredMember)) {
       continue;
     }
@@ -407,40 +415,6 @@ function buildActiveSyncCardSet(
   }
 
   return Array.from(cardsById.values());
-}
-
-function getSprintTrelloCardIdsAfterDelete(
-  existingTasks: ExistingTaskRow[],
-  deletedTaskIds: string[],
-): Set<string> {
-  const deletedTaskIdSet = new Set(deletedTaskIds);
-
-  return new Set(
-    existingTasks
-      .filter((task) => !deletedTaskIdSet.has(task.id))
-      .map((task) => task.trello_card_id),
-  );
-}
-
-function shouldInsertActiveSprintTask(
-  card: TrelloSprintCard,
-  task: TaskRow,
-  sprintTrelloCardIds: Set<string>,
-  requiredMember: RequiredTrelloMemberFilter,
-): boolean {
-  if (sprintTrelloCardIds.has(task.trello_card_id)) {
-    return false;
-  }
-
-  if (task.sp_type === "planned") {
-    return false;
-  }
-
-  if (isAdhocCard(card) || task.sp_type === "adhoc") {
-    return isEligibleAdhocSyncCard(card, requiredMember);
-  }
-
-  return true;
 }
 
 function resolveRequiredTrelloMemberFilter(
@@ -574,6 +548,7 @@ function buildAssigneeLookup(members: MemberAssigneeRow[]): Map<string, string> 
 
     const keys = [
       member.id,
+      member.trello_member_id,
       member.trello_username,
       member.email,
       member.full_name,
@@ -612,23 +587,48 @@ function resolveAssignedTo(
   assigneeLookup: Map<string, string>,
 ): string | null {
   const developer = getCustomFieldValue(card, "Developer");
-  if (!developer) return null;
+  if (developer) {
+    const normalizedDeveloper = normalizeAssigneeValue(developer);
+    const directMatch = assigneeLookup.get(normalizedDeveloper);
+    if (directMatch) {
+      return directMatch;
+    }
 
-  const normalizedDeveloper = normalizeAssigneeValue(developer);
-  const directMatch = assigneeLookup.get(normalizedDeveloper);
-  if (directMatch) {
-    return directMatch;
+    const trelloUsername =
+      DEVELOPER_FIELD_TO_TRELLO_USERNAME[normalizedDeveloper];
+    const mappedMember = trelloUsername
+      ? assigneeLookup.get(normalizeAssigneeValue(trelloUsername))
+      : null;
+    if (mappedMember) {
+      return mappedMember;
+    }
   }
 
-  const trelloUsername =
-    DEVELOPER_FIELD_TO_TRELLO_USERNAME[normalizedDeveloper];
-  if (!trelloUsername) {
-    return null;
-  }
+  return resolveAssigneeFromCardMembers(card, assigneeLookup);
+}
 
-  return (
-    assigneeLookup.get(normalizeAssigneeValue(trelloUsername)) ?? null
+function resolveAssigneeFromCardMembers(
+  card: TrelloSprintCard,
+  assigneeLookup: Map<string, string>,
+): string | null {
+  const requiredUsername = normalizeLabel(TRELLO_REQUIRED_MEMBER_USERNAME);
+  const otherMembers = card.members.filter(
+    (member) => normalizeLabel(member.username) !== requiredUsername,
   );
+  const candidates = otherMembers.length > 0 ? otherMembers : card.members;
+
+  for (const member of candidates) {
+    const keys = [member.username, member.fullName, member.id].filter(
+      (value): value is string => Boolean(value),
+    );
+
+    for (const key of keys) {
+      const match = assigneeLookup.get(normalizeAssigneeValue(key));
+      if (match) return match;
+    }
+  }
+
+  return null;
 }
 
 function getTaskType(card: TrelloSprintCard): TaskRow["task_type"] {
@@ -698,7 +698,7 @@ function getSprintPointType(
   card: TrelloSprintCard,
   sprintStatus?: string | null,
 ): TaskRow["sp_type"] {
-  if (normalizeLabel(card.list.name) === "blocked") {
+  if (trelloListNameIncludes(card.list.name, "blocked")) {
     return "blocked";
   }
 
@@ -714,8 +714,11 @@ function getSprintPointType(
     ? PLANNING_SPRINT_PLANNED_LIST_NAMES
     : PLANNING_SP_TYPE_LIST_NAMES;
   const normalizedListName = normalizeLabel(card.list.name);
+  const matchesPlannedList = [...plannedListNames].some((name) =>
+    trelloListNameIncludes(normalizedListName, name),
+  );
 
-  if (!plannedListNames.has(normalizedListName)) {
+  if (!matchesPlannedList) {
     return "done";
   }
 
@@ -888,12 +891,23 @@ async function getSprintById(sprintId: string): Promise<SprintRow | null> {
 function shouldDeleteExistingTask(
   task: ExistingTaskRow,
   isPlanningSprint: boolean,
+  incomingTrelloCardIds?: Set<string>,
 ): boolean {
   if (isPlanningSprint) {
     return true;
   }
 
-  return task.sp_type !== "planned" && task.sp_type !== "adhoc";
+  // Planned and Ad Hoc rows stay on the sprint and are updated in place.
+  if (isPlannedOrAdhocSpType(task.sp_type)) {
+    return false;
+  }
+
+  // Other rows that are still on the board are updated, not deleted and re-added.
+  if (incomingTrelloCardIds?.has(task.trello_card_id)) {
+    return false;
+  }
+
+  return true;
 }
 
 function isPlannedOrAdhocSpType(spType: TaskRow["sp_type"]): boolean {
@@ -984,7 +998,19 @@ function buildTaskUpdateFromCard(
       : 0;
   }
 
-  if (!shouldPreserveSpType) {
+  if (normalizeSprintStatus(sprintStatus) === "active") {
+    // Existing rows keep their story-point type. Active sync may still mark a
+    // card blocked, but it must not turn another row into a new planned task.
+    if (trelloListNameIncludes(card.list.name, "blocked")) {
+      taskUpdate.sp_type = "blocked";
+    }
+
+    return taskUpdate;
+  }
+
+  if (trelloListNameIncludes(card.list.name, "blocked")) {
+    taskUpdate.sp_type = "blocked";
+  } else if (!shouldPreserveSpType) {
     taskUpdate.sp_type = task.sp_type;
   }
 
@@ -1300,7 +1326,7 @@ async function replacePlanningSprintTasks(
 
   const eligibleTrelloCardIds = Array.from(plannedTasksByTrelloCardId.keys());
   const existingCurrentSprintTasks = await getSupabaseRows<ExistingTaskRow>("tasks", {
-    select: "id,sprint_id,trello_card_id,sp_type,is_completed",
+    select: "id,sprint_id,trello_card_id,trello_list_name,sp_type,is_completed",
     eq: { sprint_id: sprint.id },
   });
   const { data: existingRowsForIncomingCards, error: existingRowsError } =
@@ -1408,6 +1434,169 @@ async function replacePlanningSprintTasks(
   };
 }
 
+async function syncActiveSprintTasks(
+  sprint: SprintRow,
+  allTrelloCards: TrelloSprintCard[],
+  assigneeLookup: Map<string, string>,
+  projectTypeLookup: Map<string, string>,
+  requiredTrelloMember: RequiredTrelloMemberFilter | undefined,
+  weightedStoryPointsCutoffStartDate: string | null,
+): Promise<{ deleted: number; inserted: number }> {
+  if (normalizeSprintStatus(sprint.status) !== "active") {
+    throw new Error("Active sprint sync can only update an active sprint.");
+  }
+
+  if (!sprint.id) {
+    throw new Error("Unable to replace tasks without a current sprint id.");
+  }
+
+  assertSprintTasksMutable(sprint);
+
+  const requiredMember =
+    requiredTrelloMember ?? resolveRequiredTrelloMemberFilter([]);
+  const existingTasks = await getSupabaseRows<ExistingTaskRow>("tasks", {
+    select: "id,sprint_id,trello_card_id,trello_list_name,sp_type,is_completed",
+    eq: { sprint_id: sprint.id },
+  });
+  const fetchedTrelloCardIds = new Set(allTrelloCards.map((card) => card.id));
+  const taskIdsToDelete = existingTasks
+    .filter((task) =>
+      shouldDeleteExistingTask(task, false, fetchedTrelloCardIds),
+    )
+    .map((task) => task.id);
+  let deletedCount = 0;
+
+  if (taskIdsToDelete.length > 0) {
+    const { data: deletedRows, error: deleteError } = await supabase
+      .from("tasks")
+      .delete()
+      .eq("sprint_id", sprint.id)
+      .in("id", taskIdsToDelete)
+      .select("id");
+
+    if (deleteError) {
+      throw deleteError;
+    }
+
+    deletedCount = deletedRows?.length ?? taskIdsToDelete.length;
+  }
+
+  const deletedTaskIdSet = new Set(taskIdsToDelete);
+  const survivingExistingTasks = existingTasks.filter(
+    (task) => !deletedTaskIdSet.has(task.id),
+  );
+  const preservedSpTypes = getPreservedSpTypesForSprintUpdate(sprint.status);
+  const cardsById = new Map(
+    dedupeTrelloCardsById(allTrelloCards).map((card) => [card.id, card]),
+  );
+
+  for (const existingTask of survivingExistingTasks) {
+    const card = cardsById.get(existingTask.trello_card_id);
+    if (!card) continue;
+
+    const task = mapCardToTask(
+      card,
+      sprint,
+      assigneeLookup,
+      projectTypeLookup,
+      weightedStoryPointsCutoffStartDate,
+    );
+    await updateSprintTaskFromCard(
+      sprint,
+      existingTask,
+      card,
+      task,
+      preservedSpTypes,
+      weightedStoryPointsCutoffStartDate,
+    );
+  }
+
+  const existingTrelloCardIds = new Set(
+    survivingExistingTasks
+      .map((task) => task.trello_card_id)
+      .filter((cardId): cardId is string => Boolean(cardId)),
+  );
+  const newAdhocCards = dedupeTrelloCardsById(allTrelloCards).filter(
+    (card) =>
+      !existingTrelloCardIds.has(card.id) &&
+      isAdhocCard(card) &&
+      isAdhocSyncList(card.list.name) &&
+      hasTrelloCardMember(card, requiredMember),
+  );
+  let insertedCount = 0;
+
+  if (newAdhocCards.length > 0) {
+    const candidateIds = newAdhocCards.map((card) => card.id);
+    const { data: existingRowsForCandidates, error: existingRowsError } =
+      await supabase
+        .from("tasks")
+        .select("id,sprint_id,trello_card_id")
+        .in("trello_card_id", candidateIds);
+
+    if (existingRowsError) {
+      throw existingRowsError;
+    }
+
+    const cardIdsAlreadySaved = new Set(
+      ((existingRowsForCandidates ?? []) as { trello_card_id: string }[]).map(
+        (row) => row.trello_card_id,
+      ),
+    );
+    const tasksToInsert = newAdhocCards
+      .filter(
+        (card) => isAdhocCard(card) && !cardIdsAlreadySaved.has(card.id),
+      )
+      .map((card) => ({
+        ...mapCardToTask(
+          card,
+          sprint,
+          assigneeLookup,
+          projectTypeLookup,
+          weightedStoryPointsCutoffStartDate,
+        ),
+        sprint_id: sprint.id,
+        sp_type: "adhoc" as const,
+      }));
+
+    if (tasksToInsert.some((task) => task.sp_type !== "adhoc")) {
+      throw new Error(
+        "Active sprint sync refused to add a card that does not have the Ad Hoc label.",
+      );
+    }
+
+    if (tasksToInsert.length > 0) {
+      const { data, error: insertError } = await supabase
+        .from("tasks")
+        .insert(tasksToInsert)
+        .select("trello_card_id");
+
+      if (insertError) {
+        throw insertError;
+      }
+
+      insertedCount = data?.length ?? tasksToInsert.length;
+    }
+  }
+
+  await updatePlannedAdhocTasksFromAllTrelloCards(
+    sprint,
+    allTrelloCards,
+    assigneeLookup,
+    projectTypeLookup,
+    weightedStoryPointsCutoffStartDate,
+  );
+  await markMissingTrelloPlannedAdhocTasksAsDoneSprint(
+    sprint,
+    allTrelloCards,
+    weightedStoryPointsCutoffStartDate,
+  );
+
+  return {
+    deleted: deletedCount,
+    inserted: insertedCount,
+  };
+}
+
 async function replaceSprintTasks(
   sprint: SprintRow,
   cards: TrelloSprintCard[],
@@ -1427,188 +1616,18 @@ async function replaceSprintTasks(
     );
   }
 
-  if (!sprint.id) {
-    throw new Error("Unable to replace tasks without a current sprint id.");
-  }
-
-  assertSprintTasksMutable(sprint);
-
-  const existingTasks = await getSupabaseRows<ExistingTaskRow>("tasks", {
-    select: "id,sprint_id,trello_card_id,sp_type,is_completed",
-    eq: { sprint_id: sprint.id },
-  });
-  const isPlanningSprint = normalizeSprintStatus(sprint.status) === "planning";
-  const preservedSpTypes = getPreservedSpTypesForSprintUpdate(sprint.status);
-  const taskIdsToDelete = existingTasks
-    .filter((task) => shouldDeleteExistingTask(task, isPlanningSprint))
-    .map((task) => task.id);
-  const deletedTaskIdSet = new Set(taskIdsToDelete);
-  const survivingExistingTasks = existingTasks.filter(
-    (task) => !deletedTaskIdSet.has(task.id),
-  );
-  const existingSprintTasksByTrelloCardId = new Map(
-    survivingExistingTasks.map((task) => [task.trello_card_id, task]),
-  );
-  const preservedTasksByTrelloCardId = new Map(
-    survivingExistingTasks
-      .filter((task) => preservedSpTypes.has(task.sp_type))
-      .map((task) => [task.trello_card_id, task]),
-  );
-  let deletedCount = 0;
-
-  if (taskIdsToDelete.length > 0) {
-    const { data: deletedRows, error: deleteError } = await supabase
-      .from("tasks")
-      .delete()
-      .eq("sprint_id", sprint.id)
-      .in("id", taskIdsToDelete)
-      .select("id");
-
-    if (deleteError) {
-      throw deleteError;
-    }
-
-    deletedCount = deletedRows?.length ?? taskIdsToDelete.length;
-  }
-
-  const sprintTrelloCardIds = getSprintTrelloCardIdsAfterDelete(
-    existingTasks,
-    taskIdsToDelete,
-  );
-  const tasksToInsert: TaskRow[] = [];
-
-  if (cards.length > 0) {
-    const dedupedCards = dedupeTrelloCardsById(cards);
-    const tasks = dedupedCards.map((card) =>
-      mapCardToTask(
-        card,
-        sprint,
-        assigneeLookup,
-        projectTypeLookup,
-        weightedStoryPointsCutoffStartDate,
-      ),
-    );
-    const incomingTrelloCardIds = tasks.map((task) => task.trello_card_id);
-    const { data: existingRowsForIncomingCards, error: existingRowsError } =
-      incomingTrelloCardIds.length > 0
-        ? await supabase
-            .from("tasks")
-            .select("id,sprint_id,trello_card_id,sp_type,is_completed")
-            .in("trello_card_id", incomingTrelloCardIds)
-        : { data: [], error: null };
-
-    if (existingRowsError) {
-      throw existingRowsError;
-    }
-
-    const existingTasksByTrelloCardId = new Map(
-      ((existingRowsForIncomingCards ?? []) as ExistingTaskRow[])
-        .filter((task) => task.sprint_id === sprint.id)
-        .map((task) => [task.trello_card_id, task]),
-    );
-    const otherSprintTasksByTrelloCardId = new Map(
-      ((existingRowsForIncomingCards ?? []) as ExistingTaskRow[])
-        .filter((task) => task.sprint_id !== sprint.id)
-        .map((task) => [task.trello_card_id, task]),
-    );
-
-    for (let index = 0; index < dedupedCards.length; index++) {
-      const card = dedupedCards[index];
-      const task = tasks[index];
-
-      if (task.sprint_id !== sprint.id) {
-        continue;
-      }
-
-      const existingTask =
-        preservedTasksByTrelloCardId.get(task.trello_card_id) ??
-        existingSprintTasksByTrelloCardId.get(task.trello_card_id) ??
-        existingTasksByTrelloCardId.get(task.trello_card_id);
-
-      if (existingTask) {
-        await updateSprintTaskFromCard(
-          sprint,
-          existingTask,
-          card,
-          task,
-          preservedSpTypes,
-          weightedStoryPointsCutoffStartDate,
-        );
-        continue;
-      }
-
-      const otherSprintTask = otherSprintTasksByTrelloCardId.get(
-        task.trello_card_id,
-      );
-      if (otherSprintTask) {
-        continue;
-      }
-
-      if (
-        !shouldInsertActiveSprintTask(
-          card,
-          task,
-          sprintTrelloCardIds,
-          requiredTrelloMember ?? resolveRequiredTrelloMemberFilter([]),
-        )
-      ) {
-        continue;
-      }
-
-      tasksToInsert.push(task);
-    }
-  }
-
-  if (tasksToInsert.length === 0) {
-    await updatePlannedAdhocTasksFromAllTrelloCards(
+  if (normalizeSprintStatus(sprint.status) === "active") {
+    return syncActiveSprintTasks(
       sprint,
       allTrelloCards,
       assigneeLookup,
       projectTypeLookup,
+      requiredTrelloMember,
       weightedStoryPointsCutoffStartDate,
     );
-    await markMissingTrelloPlannedAdhocTasksAsDoneSprint(
-      sprint,
-      allTrelloCards,
-      weightedStoryPointsCutoffStartDate,
-    );
-
-    return {
-      deleted: deletedCount,
-      inserted: 0,
-    };
   }
 
-  if (tasksToInsert.some((task) => task.sprint_id !== sprint.id)) {
-    throw new Error("Unable to insert tasks outside the current sprint.");
-  }
-
-  const { data, error: insertError } = await supabase
-    .from("tasks")
-    .insert(tasksToInsert)
-    .select("trello_card_id");
-
-  if (insertError) {
-    throw insertError;
-  }
-
-  await updatePlannedAdhocTasksFromAllTrelloCards(
-    sprint,
-    allTrelloCards,
-    assigneeLookup,
-    projectTypeLookup,
-    weightedStoryPointsCutoffStartDate,
-  );
-  await markMissingTrelloPlannedAdhocTasksAsDoneSprint(
-    sprint,
-    allTrelloCards,
-    weightedStoryPointsCutoffStartDate,
-  );
-
-  return {
-    deleted: deletedCount,
-    inserted: data?.length ?? tasksToInsert.length,
-  };
+  return { deleted: 0, inserted: 0 };
 }
 
 async function getSavedSprintTasks(sprintId: string): Promise<TaskRow[]> {
@@ -2158,32 +2177,63 @@ export async function syncCurrentSprintTasks(
     requiredMemberTrelloIds.length > 0 ? requiredMemberTrelloIds : "all";
 
   reportSyncProgress(onProgress, 40, "Fetching Trello cards");
-  const [originalBoardCards, extraBoardCards] = await Promise.all([
-    getTrelloSprintCards({
-      boardIds: ORIGINAL_TRELLO_BOARD_IDS,
-      listNames: ORIGINAL_TRELLO_LIST_NAMES,
-      customFieldNames: TRELLO_CUSTOM_FIELD_NAMES,
-      memberIds: fetchMemberIds,
-    }),
-    getTrelloSprintCards({
-      boardIds: EXTRA_TRELLO_BOARD_IDS,
-      listNames: EXTRA_TRELLO_LIST_NAMES,
-      customFieldNames: TRELLO_CUSTOM_FIELD_NAMES,
-      memberIds: fetchMemberIds,
-    }),
-  ]);
-  const trelloCards = filterCardsByRequiredMember(
-    mergeTrelloCardsByListName([originalBoardCards, extraBoardCards]),
-    requiredTrelloMember,
-  );
+  const [originalBoardCards, extraBoardCards, originalBlockedCards, extraBlockedCards] =
+    await Promise.all([
+      getTrelloSprintCards({
+        boardIds: ORIGINAL_TRELLO_BOARD_IDS,
+        listNames: ORIGINAL_TRELLO_LIST_NAMES,
+        customFieldNames: TRELLO_CUSTOM_FIELD_NAMES,
+        memberIds: fetchMemberIds,
+      }),
+      getTrelloSprintCards({
+        boardIds: EXTRA_TRELLO_BOARD_IDS,
+        listNames: EXTRA_TRELLO_LIST_NAMES,
+        customFieldNames: TRELLO_CUSTOM_FIELD_NAMES,
+        memberIds: fetchMemberIds,
+      }),
+      getTrelloSprintCards({
+        boardIds: ORIGINAL_TRELLO_BOARD_IDS,
+        listNames: ["Blocked"],
+        listNameMatch: "contains",
+        customFieldNames: TRELLO_CUSTOM_FIELD_NAMES,
+        memberIds: "all",
+      }),
+      getTrelloSprintCards({
+        boardIds: EXTRA_TRELLO_BOARD_IDS,
+        listNames: ["Blocked"],
+        listNameMatch: "contains",
+        customFieldNames: TRELLO_CUSTOM_FIELD_NAMES,
+        memberIds: "all",
+      }),
+    ]);
   const supabaseMemberUsernames = new Set(
     supabaseMembers
       .map((member) => member.trello_username)
       .filter((username): username is string => Boolean(username))
       .map(normalizeLabel),
   );
+  const trelloCards = mergeTrelloCardsByListName([
+    originalBoardCards,
+    extraBoardCards,
+    originalBlockedCards,
+    extraBlockedCards,
+  ]).filter(
+    (card) =>
+      trelloListNameIncludes(card.list.name, "blocked") ||
+      hasTrelloCardMember(card, requiredTrelloMember),
+  );
+  const latestSprint = await getSprintById(sprint.id);
+  const databaseStatus = normalizeSprintStatus(latestSprint?.status);
+  // A sync that started while the sprint was still planning must not insert
+  // the full planned list after the sprint has become active.
+  const effectiveSprintStatus =
+    databaseStatus === "active" ? "active" : sprintStatus;
+  const sprintForTaskSync =
+    effectiveSprintStatus === sprintStatus
+      ? sprint
+      : { ...sprint, status: effectiveSprintStatus };
   const primaryCards =
-    sprintStatus === "planning"
+    effectiveSprintStatus === "planning"
       ? buildPlanningSyncCards(trelloCards, requiredTrelloMember)
       : buildActiveSyncCardSet(
           trelloCards,
@@ -2196,14 +2246,14 @@ export async function syncCurrentSprintTasks(
   let taskCounts = { deleted: 0, inserted: 0 };
 
   reportSyncProgress(onProgress, 58, "Updating sprint tasks");
-  if (shouldMutateSprintTasks(sprintStatus)) {
-    assertCurrentSprintForTaskSync(sprint);
+  if (shouldMutateSprintTasks(effectiveSprintStatus)) {
+    assertCurrentSprintForTaskSync(sprintForTaskSync);
     taskCounts = await replaceSprintTasks(
-      sprint,
+      sprintForTaskSync,
       cards,
       assigneeLookup,
       projectTypeLookup,
-      sprintStatus === "planning" ? cards : trelloCards,
+      effectiveSprintStatus === "planning" ? cards : trelloCards,
       requiredTrelloMember,
       weightedStoryPointsCutoffStartDate,
     );
@@ -2211,29 +2261,29 @@ export async function syncCurrentSprintTasks(
 
   // Every successful Trello sync refreshes story points from the final saved task rows.
   reportSyncProgress(onProgress, 72, "Refreshing story points");
-  const savedTasks = await getSavedSprintTasks(sprint.id);
-  await updateSprintTaskAggregates(sprint, savedTasks, trelloCards);
-  await replaceSprintStoryPoints(sprint, savedTasks);
-  await replaceSprintStoryPointBreakdown(sprint, savedTasks);
+  const savedTasks = await getSavedSprintTasks(sprintForTaskSync.id);
+  await updateSprintTaskAggregates(sprintForTaskSync, savedTasks, trelloCards);
+  await replaceSprintStoryPoints(sprintForTaskSync, savedTasks);
+  await replaceSprintStoryPointBreakdown(sprintForTaskSync, savedTasks);
 
   reportSyncProgress(onProgress, 88, "Updating scores");
-  if (shouldUpdateSprintTaskScores(sprintStatus)) {
+  if (shouldUpdateSprintTaskScores(effectiveSprintStatus)) {
     await replaceSprintTaskScores(
-      sprint.id,
-      sprint.month ?? sprint.sprint_month ?? null,
+      sprintForTaskSync.id,
+      sprintForTaskSync.month ?? sprintForTaskSync.sprint_month ?? null,
       cards,
     );
     await replaceSprintAndMemberScores(
-      sprint.id,
-      sprintStatus,
+      sprintForTaskSync.id,
+      effectiveSprintStatus,
       savedTasks,
       trelloCards,
-      sprint,
+      sprintForTaskSync,
       weightedStoryPointsCutoffStartDate,
     );
   } else {
-    await clearSprintTaskScores(sprint.id);
-    await clearSprintAndMemberScores(sprint.id);
+    await clearSprintTaskScores(sprintForTaskSync.id);
+    await clearSprintAndMemberScores(sprintForTaskSync.id);
   }
 
   reportSyncProgress(onProgress, 100, "Complete");
@@ -2242,7 +2292,7 @@ export async function syncCurrentSprintTasks(
     result: {
       action: "synced",
       message: "Current sprint tasks synced from Trello.",
-      sprint,
+      sprint: sprintForTaskSync,
       cardsFetched: trelloCards.length,
       tasksDeleted: taskCounts.deleted,
       tasksInserted: taskCounts.inserted,

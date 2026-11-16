@@ -217,17 +217,53 @@ function RadarChart({
   );
 }
 
+function getCriteriaValueChange(
+  previousValue: number | null,
+  currentValue: number,
+): {
+  direction: "up" | "down" | "flat" | "none";
+  label: string;
+} {
+  if (
+    previousValue === null ||
+    !Number.isFinite(previousValue) ||
+    !Number.isFinite(currentValue)
+  ) {
+    return { direction: "none", label: "—" };
+  }
+
+  const delta = Math.round((currentValue - previousValue) * 100) / 100;
+  const label = `${delta > 0 ? "+" : ""}${delta.toFixed(2)}%`;
+
+  if (delta > 0) {
+    return { direction: "up", label };
+  }
+  if (delta < 0) {
+    return { direction: "down", label };
+  }
+  return { direction: "flat", label: "0.00%" };
+}
+
 export default function SkillRadarPanel({
   values,
+  previousValues,
+  comparisonLabel = null,
   scale = DEFAULT_SKILL_CHART_SCALE,
 }: {
   values: SkillRadarValues;
+  previousValues?: SkillRadarValues | null;
+  comparisonLabel?: string | null;
   scale?: SkillChartScale;
 }) {
   const passingThreshold = scale.minValue;
+  const showComparison = previousValues !== undefined;
   const criteriaItems = SKILL_RADAR_KEYS.map((key, index) => {
     const value = values[key];
     const grade = resolvePerformanceScoreGrade(value, passingThreshold);
+    const change = getCriteriaValueChange(
+      previousValues ? previousValues[key] : null,
+      value,
+    );
 
     return {
       key,
@@ -236,6 +272,7 @@ export default function SkillRadarPanel({
       grade,
       color: getSkillValueGradeColor(value, passingThreshold),
       passed: isSkillValuePassing(value, scale),
+      change,
     };
   });
 
@@ -245,7 +282,12 @@ export default function SkillRadarPanel({
         <RadarChart values={values} scale={scale} hideValueLabels />
       </div>
       <aside className="statistics-skill-radar__legend" aria-label="Criteria values">
-        <div className="statistics-skill-radar__legend-title">Criteria Values</div>
+        <div className="statistics-skill-radar__legend-heading">
+          <div className="statistics-skill-radar__legend-title">Criteria Values</div>
+          {showComparison && comparisonLabel ? (
+            <div className="statistics-skill-radar__legend-compare">{comparisonLabel}</div>
+          ) : null}
+        </div>
         <ul className="statistics-skill-radar__legend-list">
           {criteriaItems.map((item) => (
             <li
@@ -270,6 +312,30 @@ export default function SkillRadarPanel({
                 >
                   {Number(item.value).toFixed(2)}%
                 </span>
+                {showComparison ? (
+                  <span
+                    className={`statistics-skill-radar__legend-change statistics-skill-radar__legend-change--${item.change.direction}`}
+                    title={comparisonLabel ?? undefined}
+                    aria-label={
+                      comparisonLabel
+                        ? `${item.label} ${comparisonLabel}: ${item.change.label}`
+                        : `${item.label} change ${item.change.label}`
+                    }
+                  >
+                    <span aria-hidden="true">
+                      {item.change.direction === "up"
+                        ? "▲"
+                        : item.change.direction === "down"
+                          ? "▼"
+                          : item.change.direction === "flat"
+                            ? "●"
+                            : "—"}
+                    </span>
+                    {item.change.direction === "none" ? null : (
+                      <span>{item.change.label}</span>
+                    )}
+                  </span>
+                ) : null}
                 <span
                   className="statistics-skill-radar__legend-grade"
                   style={{

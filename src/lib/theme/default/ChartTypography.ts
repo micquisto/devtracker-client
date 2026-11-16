@@ -68,6 +68,48 @@ export const chartLabelSvgProps = {
   },
 } as const;
 
+const VERTICAL_LABEL_MIN_FONT_SIZE = 11;
+const VERTICAL_LABEL_MAX_FONT_SIZE = 12;
+
+/**
+ * Vertical sprint labels are CSS pixels inside a scaled viewBox.
+ * Size them from the gap between ticks so the name and date stay readable
+ * without running into the next sprint. Below the readable minimum, the
+ * chart should grow and scroll instead of shrinking further.
+ */
+export function fitVerticalChartLabelFontSize({
+  containerWidthPx,
+  viewBoxWidth,
+  plotWidth,
+  entryCount,
+  columnCount,
+}: {
+  containerWidthPx: number;
+  viewBoxWidth: number;
+  plotWidth: number;
+  entryCount: number;
+  columnCount: number;
+}): { fontSize: number; minContainerWidthPx: number } {
+  const columns = Math.max(columnCount, 1);
+  const widthFactor = 1.15;
+  const innerGap = columns > 1 ? 3 : 0;
+  const minStepCss = VERTICAL_LABEL_MIN_FONT_SIZE * columns * widthFactor + innerGap + 4;
+  const minContainerWidthPx =
+    entryCount <= 1 || plotWidth <= 0
+      ? 280
+      : Math.ceil((minStepCss * (entryCount - 1) * viewBoxWidth) / plotWidth);
+  const displayWidthPx = Math.max(containerWidthPx, minContainerWidthPx, 280);
+  const stepCss =
+    entryCount > 1 ? (plotWidth / (entryCount - 1)) * (displayWidthPx / viewBoxWidth) : displayWidthPx;
+  const fitted = (stepCss * 0.9 - innerGap) / (columns * widthFactor);
+  const fontSize = Math.min(
+    VERTICAL_LABEL_MAX_FONT_SIZE,
+    Math.max(VERTICAL_LABEL_MIN_FONT_SIZE, Math.round(fitted * 2) / 2),
+  );
+
+  return { fontSize, minContainerWidthPx };
+}
+
 /** Wrap chart labels so they stay visible instead of being clipped/truncated. */
 export function wrapChartLabel(
   label: string,

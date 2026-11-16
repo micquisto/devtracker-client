@@ -8,6 +8,26 @@ export function normalizeTrelloListName(value?: string | null): string {
   return value?.trim().toLowerCase() ?? "";
 }
 
+/** Ignore emoji, punctuation, and extra spacing so list titles still match. */
+export function canonicalizeTrelloListName(value?: string | null): string {
+  return (value ?? "")
+    .normalize("NFKC")
+    .replace(/\p{Extended_Pictographic}/gu, "")
+    .replace(/[\uFE0E\uFE0F\u200D]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+export function trelloListNameIncludes(listName: string | null | undefined, phrase: string): boolean {
+  const normalized = canonicalizeTrelloListName(listName);
+  const target = canonicalizeTrelloListName(phrase);
+  if (!normalized || !target) return false;
+  if (normalized === target) return true;
+  return ` ${normalized} `.includes(` ${target} `);
+}
+
 export function isForPlanningTrelloList(listName?: string | null): boolean {
   const normalized = normalizeTrelloListName(listName);
 

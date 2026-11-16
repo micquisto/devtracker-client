@@ -38,6 +38,136 @@
   will-change: opacity, transform;
 }
 
+button.sprint-kanban-member-card {
+  appearance: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  width: 100%;
+}
+
+button.sprint-kanban-member-card:hover {
+  filter: brightness(1.06);
+}
+
+button.sprint-kanban-member-card:focus-visible {
+  outline: 2px solid rgba(0, 200, 255, 0.7);
+  outline-offset: 2px;
+}
+
+.sprint-kanban-member-card.is-empty {
+  background: rgba(255, 255, 255, 0.015);
+  border-color: rgba(255, 255, 255, 0.05);
+  border-left-color: rgba(148, 163, 184, 0.28);
+  box-shadow: none;
+  opacity: 0.48;
+}
+
+.sprint-kanban-member-card.is-empty:hover {
+  opacity: 0.72;
+}
+
+.sprint-kanban-member-card.is-empty .sprint-kanban-member-name,
+.sprint-kanban-member-card.is-empty .sprint-kanban-member-stats,
+.sprint-kanban-member-card.is-empty .sprint-kanban-member-more,
+.sprint-kanban-member-card.is-empty .sprint-kanban-member-empty {
+  color: rgba(176, 190, 206, 0.8);
+}
+
+.sprint-kanban-member-card.is-empty .sprint-kanban-member-split .is-planned,
+.sprint-kanban-member-card.is-empty .sprint-kanban-member-split .is-adhoc {
+  color: rgba(160, 174, 190, 0.7);
+}
+
+.sprint-kanban-member-card {
+  background: rgba(6, 13, 31, 0.58);
+  border: 1px solid rgba(100, 180, 255, 0.14);
+  border-left-width: 4px;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  display: grid;
+  gap: 8px;
+  padding: 12px 32px 28px 14px;
+  position: relative;
+}
+
+.sprint-kanban-member-more {
+  align-items: center;
+  bottom: 10px;
+  display: flex;
+  pointer-events: none;
+  position: absolute;
+  right: 10px;
+}
+
+.sprint-kanban-member-more svg {
+  height: 16px;
+  width: 16px;
+}
+
+.sprint-kanban-member-name {
+  color: #e8f4ff;
+  font-family: "DM Sans", sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.sprint-kanban-member-stats {
+  color: rgba(210, 230, 255, 0.92);
+  display: flex;
+  flex-wrap: wrap;
+  font-family: "DM Sans", sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  gap: 8px 12px;
+}
+
+.sprint-kanban-member-split {
+  display: flex;
+  flex-wrap: wrap;
+  font-family: "DM Sans", sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  gap: 8px 12px;
+}
+
+.sprint-kanban-member-split .is-planned {
+  color: #00c8ff;
+}
+
+.sprint-kanban-member-split .is-adhoc {
+  color: #ff9f43;
+}
+
+.sprint-kanban-member-projects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sprint-kanban-member-project {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: "DM Sans", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  padding: 3px 8px;
+}
+
+.sprint-kanban-task-grid button.sprint-backlogs-task-row:nth-of-type(odd) {
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.sprint-kanban-member-empty {
+  color: rgba(160, 190, 220, 0.72);
+  font-family: "DM Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .sprint-board-grid,
 .sprint-board-column {
   box-sizing: border-box;
@@ -126,10 +256,13 @@
   .sprint-kanban-card * {
     max-width: 100%;
     min-width: 0;
-    overflow: hidden !important;
     overflow-wrap: anywhere;
-    text-overflow: clip !important;
     white-space: normal !important;
+  }
+
+  .sprint-kanban-card .sprint-kanban-member-projects,
+  .sprint-kanban-card .sprint-kanban-member-project {
+    overflow: visible;
   }
 }
 

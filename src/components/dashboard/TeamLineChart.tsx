@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SPRINT_BOARD_HISTORY } from "@/data/SprintBoard.data";
 import {
   Background,
@@ -11,8 +11,10 @@ import {
   CHART_LABEL_MAX_LINES,
   chartLegendStyle,
   chartLabelSvgProps,
+  fitVerticalChartLabelFontSize,
   wrapChartLabel,
 } from "@/lib/theme";
+import { VerticalSprintLabels } from "@/components/dashboard/VerticalSprintLabels";
 import { Card } from "@/components/shared/Containers";
 import { SectionTitle } from "@/components/shared/Sections";
 
@@ -28,6 +30,7 @@ type StoryPointsHoursLineChartProps = {
   entries: StoryPointsHoursPoint[];
   glowFilterId?: string;
   showHeaderTotals?: boolean;
+  verticalLabels?: boolean;
 };
 
 const LABEL_FONT_SIZE = CHART_LABEL_FONT_SIZE;
@@ -79,15 +82,41 @@ export function StoryPointsHoursLineChart({
   entries,
   glowFilterId = "teamComparisonGlow",
   showHeaderTotals = true,
+  verticalLabels = false,
 }: StoryPointsHoursLineChartProps) {
   const [animated, setAnimated] = useState(false);
   const [hovered, setHovered] = useState<number | null>(null);
+  const chartFrameRef = useRef<HTMLDivElement | null>(null);
+  const [frameWidth, setFrameWidth] = useState(560);
 
   useEffect(() => {
     setAnimated(false);
     const t = setTimeout(() => setAnimated(true), 120);
     return () => clearTimeout(t);
   }, [entries]);
+
+  useEffect(() => {
+    if (!verticalLabels) {
+      return;
+    }
+
+    const element = chartFrameRef.current;
+    if (!element || typeof ResizeObserver === "undefined") {
+      return;
+    }
+
+    const observer = new ResizeObserver((observations) => {
+      const width = observations[0]?.contentRect.width;
+      if (Number.isFinite(width) && width > 0) {
+        setFrameWidth(width);
+      }
+    });
+
+    observer.observe(element);
+    setFrameWidth(element.getBoundingClientRect().width || 560);
+
+    return () => observer.disconnect();
+  }, [verticalLabels, entries.length]);
 
   const totalStoryPoints = entries.reduce(
     (sum, sprint) => sum + sprint.storyPointsDone,
@@ -110,22 +139,32 @@ export function StoryPointsHoursLineChart({
   const step = entries.length > 1 ? cW / (entries.length - 1) : 0;
   const labelMaxWidth =
     entries.length > 1 ? Math.max(step * 0.9, 64) : Math.min(cW * 0.5, 160);
-
-  const wrappedLabels = entries.map((entry) =>
-    wrapChartLabel(
-      entry.label,
-      labelMaxWidth,
-      LABEL_FONT_SIZE,
-      entry.sublabel ? Math.max(LABEL_MAX_LINES - 1, 1) : LABEL_MAX_LINES,
-    ),
-  );
+  const verticalLabelFit = fitVerticalChartLabelFontSize({
+    containerWidthPx: frameWidth,
+    viewBoxWidth: W,
+    plotWidth: cW,
+    entryCount: entries.length,
+    columnCount: 2,
+  });
+  const verticalLabelFontSize = verticalLabelFit.fontSize;
+  const verticalChartWidth = Math.max(frameWidth, verticalLabelFit.minContainerWidthPx);
+  const wrappedLabels = verticalLabels
+    ? entries.map((entry) => [entry.label])
+    : entries.map((entry) =>
+        wrapChartLabel(
+          entry.label,
+          labelMaxWidth,
+          LABEL_FONT_SIZE,
+          entry.sublabel ? Math.max(LABEL_MAX_LINES - 1, 1) : LABEL_MAX_LINES,
+        ),
+      );
   const maxLabelLines = Math.max(
     1,
     ...wrappedLabels.map((lines, index) =>
       lines.length + (entries[index]?.sublabel ? 1 : 0),
     ),
   );
-  const pB = 18 + maxLabelLines * LABEL_LINE_HEIGHT;
+  const pB = verticalLabels ? 14 : 18 + maxLabelLines * LABEL_LINE_HEIGHT;
   const cH = plotH;
   const H = pT + cH + pB;
   const maxStoryPoints =
@@ -271,7 +310,16 @@ export function StoryPointsHoursLineChart({
         ))}
       </div>
 
-      <div style={{ width: "100%", maxWidth: "100%", minWidth: 0, overflow: "hidden" }}>
+      <div
+        ref={chartFrameRef}
+        style={{
+          width: "100%",
+          maxWidth: "100%",
+          minWidth: 0,
+          overflowX: verticalLabels ? "auto" : "hidden",
+          overflowY: "visible",
+        }}
+      >
         {entries.length === 0 ? (
           <div
             style={{
@@ -287,13 +335,13 @@ export function StoryPointsHoursLineChart({
         ) : (
           <div
             style={{
-              position: "relative",
               width: "100%",
-              maxWidth: "100%",
-              minWidth: 0,
+              maxWidth: verticalLabels ? "none" : "100%",
+              minWidth: verticalLabels ? verticalChartWidth : 0,
             }}
             onMouseLeave={() => setHovered(null)}
           >
+            <div style={{ position: "relative" }}>
             <svg
               viewBox={`0 0 ${W} ${H}`}
               preserveAspectRatio="xMidYMid meet"
@@ -424,32 +472,34 @@ export function StoryPointsHoursLineChart({
                   strokeWidth="1.2"
                   style={{ opacity: animated ? 1 : 0, transition: "all 0.2s" }}
                 />
-                <text
-                  x={p.x}
-                  y={pT + cH + 14}
-                  textAnchor="middle"
-                  fill={Text.muted}
-                  {...chartLabelSvgProps}
-                >
-                  {p.labelLines.map((line, lineIndex) => (
-                    <tspan
-                      key={`${p.key}-line-${lineIndex}`}
-                      x={p.x}
-                      dy={lineIndex === 0 ? 0 : LABEL_LINE_HEIGHT}
-                    >
-                      {line}
-                    </tspan>
-                  ))}
-                  {p.sublabel ? (
-                    <tspan
-                      x={p.x}
-                      dy={LABEL_LINE_HEIGHT}
-                      fill={Text.faint}
-                    >
-                      {p.sublabel}
-                    </tspan>
-                  ) : null}
-                </text>
+                {verticalLabels ? null : (
+                  <text
+                    x={p.x}
+                    y={pT + cH + 14}
+                    textAnchor="middle"
+                    fill={Text.muted}
+                    {...chartLabelSvgProps}
+                  >
+                    {p.labelLines.map((line, lineIndex) => (
+                      <tspan
+                        key={`${p.key}-line-${lineIndex}`}
+                        x={p.x}
+                        dy={lineIndex === 0 ? 0 : LABEL_LINE_HEIGHT}
+                      >
+                        {line}
+                      </tspan>
+                    ))}
+                    {p.sublabel ? (
+                      <tspan
+                        x={p.x}
+                        dy={LABEL_LINE_HEIGHT}
+                        fill={Text.faint}
+                      >
+                        {p.sublabel}
+                      </tspan>
+                    ) : null}
+                  </text>
+                )}
               </g>
             ))}
 
@@ -524,6 +574,20 @@ export function StoryPointsHoursLineChart({
                   </div>
                 )}
               </div>
+            ) : null}
+            </div>
+            {verticalLabels ? (
+              <VerticalSprintLabels
+                labels={points.map((point) => ({
+                  key: point.key,
+                  x: point.x,
+                  lines: point.sublabel
+                    ? [point.labelLines.join(" "), point.sublabel]
+                    : point.labelLines,
+                }))}
+                viewBoxWidth={W}
+                fontSize={verticalLabelFontSize}
+              />
             ) : null}
           </div>
         )}

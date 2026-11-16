@@ -327,21 +327,6 @@ function formatStatisticsSprintStartDateLabel(
   });
 }
 
-function formatStatisticsSprintTrendDateLabel(
-  startDate: string | null | undefined,
-): string | null {
-  if (!startDate) {
-    return null;
-  }
-
-  const parsed = new Date(startDate);
-  if (!Number.isFinite(parsed.getTime())) {
-    return null;
-  }
-
-  return `${parsed.getMonth() + 1}/${parsed.getDate()}`;
-}
-
 function formatStatisticsSprintFullDateLabel(
   dateValue: string | null | undefined,
 ): string | null {
@@ -884,6 +869,33 @@ function getTeamProfessionalismItemAverage(
     .filter((value): value is number => value !== null);
 
   return averageFiniteScores(memberAverages);
+}
+
+function getProfessionalismRadarPercent(
+  rows: MemberSprintProfessionalismScoreRow[],
+  items: ProfessionalismItemRow[],
+  memberIds: string[],
+  selectedMemberId: string | null,
+): number {
+  const totalMax = items.reduce(
+    (sum, item) => sum + Math.max(Number(item.value) || 0, 0),
+    0,
+  );
+
+  if (items.length === 0) {
+    return 0;
+  }
+
+  const totalValue = items.reduce((sum, item) => {
+    const averageValue =
+      selectedMemberId === null
+        ? getTeamProfessionalismItemAverage(rows, memberIds, item.id)
+        : getMemberProfessionalismItemAverage(rows, selectedMemberId, item.id);
+
+    return sum + (averageValue === null ? 0 : Math.round(averageValue * 10) / 10);
+  }, 0);
+
+  return (Math.round(totalValue * 10) / 10 / Math.max(totalMax, 1)) * 100;
 }
 
 function getMemberSprintScoreFieldAverage(
@@ -2721,26 +2733,77 @@ export default function StatisticsPage({
       professionalismItems: sortedProfessionalismItems,
     });
 
-    // Exact same ratio as Professionalism Total Average (e.g. 18.8/25 → 75.2%).
-    const professionalismPercent =
-      (professionalismTotalAverageMetric.value /
-        professionalismTotalAverageMetric.max) *
-      100;
+    const selectedMemberId =
+      selectedOfValue === TEAM_FILTER_VALUE ? null : selectedOfValue;
 
     return normalizeSkillRadarValues({
       ...builtValues,
-      professionalism: professionalismPercent,
+      professionalism: getProfessionalismRadarPercent(
+        relevantProfessionalismScores,
+        sortedProfessionalismItems,
+        scoreboardMemberIdList,
+        selectedMemberId,
+      ),
     });
   }, [
     activeSprintIds,
-    professionalismTotalAverageMetric.max,
-    professionalismTotalAverageMetric.value,
     relevantCriteriaRows,
     relevantPerformanceRows,
     relevantProfessionalismScores,
     scoreboardMemberIdList,
     selectedOfValue,
     sortedProfessionalismItems,
+  ]);
+
+  const previousSkillRadarValues = useMemo(() => {
+    if (previousSprintIds.length === 0) {
+      return null;
+    }
+
+    const selectedMemberId =
+      selectedOfValue === TEAM_FILTER_VALUE ? null : selectedOfValue;
+    const criteriaRows = sprintCriteriaScores.filter(
+      (row) =>
+        previousSprintIds.includes(row.sprint_id) &&
+        scoreboardMemberIds.has(row.member_id),
+    );
+    const performanceRows = sprintPerformanceScores.filter(
+      (row) =>
+        previousSprintIds.includes(row.sprint_id) &&
+        scoreboardMemberIds.has(row.member_id),
+    );
+    const professionalismRows = professionalismScores.filter(
+      (row) =>
+        previousSprintIds.includes(row.sprint_id) &&
+        scoreboardMemberIds.has(row.member_id),
+    );
+    const builtValues = buildSkillRadarValues({
+      criteriaScoreRows: criteriaRows,
+      performanceRows,
+      memberIds: scoreboardMemberIdList,
+      selectedMemberId,
+      professionalismScoreRows: professionalismRows,
+      professionalismItems: sortedProfessionalismItems,
+    });
+
+    return normalizeSkillRadarValues({
+      ...builtValues,
+      professionalism: getProfessionalismRadarPercent(
+        professionalismRows,
+        sortedProfessionalismItems,
+        scoreboardMemberIdList,
+        selectedMemberId,
+      ),
+    });
+  }, [
+    previousSprintIds,
+    professionalismScores,
+    scoreboardMemberIdList,
+    scoreboardMemberIds,
+    selectedOfValue,
+    sortedProfessionalismItems,
+    sprintCriteriaScores,
+    sprintPerformanceScores,
   ]);
 
   const displayedSkillRadarValues = scorePointsLoading
@@ -3001,7 +3064,7 @@ export default function StatisticsPage({
           id: sprint.id,
           label: formatStatisticsSprintLabel(sprint),
           labelLines: formatStatisticsSprintTrendLabelLines(sprint),
-          sublabel: formatStatisticsSprintTrendDateLabel(sprint.start_date),
+          sublabel: formatStatisticsSprintStartDateLabel(sprint.start_date),
           sprintIds: [sprint.id],
         }),
       );
@@ -4711,7 +4774,16 @@ export default function StatisticsPage({
         </div>
         <div className="scard">
           <div className="stitle">Performance Radar</div>
-          <SkillRadarPanel values={displayedSkillRadarValues} scale={skillChartScale} />
+          <SkillRadarPanel
+            values={displayedSkillRadarValues}
+            previousValues={scorePointsLoading ? null : previousSkillRadarValues}
+            comparisonLabel={
+              previousSprintIds.length > 0
+                ? previousPeriodComparisonLabel
+                : "No previous period"
+            }
+            scale={skillChartScale}
+          />
         </div>
       </div>
 
@@ -4729,6 +4801,7 @@ export default function StatisticsPage({
             glowFilterId="statistics-metrics-comparison-trend-glow"
             emptyPreviousLabel={metricsComparisonTrendMeta.emptyPreviousLabel}
             emptyEntriesLabel={metricsComparisonTrendMeta.emptyEntriesLabel}
+            verticalLabels={showMode === "sprint"}
           />
         )}
       </div>
@@ -4751,21 +4824,23 @@ export default function StatisticsPage({
       showMode === "quarter" ||
       showMode === "month" ? (
         <>
-          <div className="scard">
+          <div className="scard statistics-sprint-trend">
             <div className="stitle">
               Completed Story Points vs Hours Spent
             </div>
             <StoryPointsHoursLineChart
               entries={storyPointsHoursTrendEntries}
               glowFilterId="statisticsStoryPointsHoursGlow"
+              verticalLabels
             />
           </div>
 
-          <div className="scard">
+          <div className="scard statistics-sprint-trend">
             <div className="stitle">Performance Scores By Sprint</div>
             <PerformanceScoresBySprintLineChart
               entries={performanceScoresBySprintEntries}
               glowFilterId="statisticsPerformanceScoresBySprintGlow"
+              verticalLabels
             />
           </div>
         </>
@@ -4949,7 +5024,7 @@ export default function StatisticsPage({
                                           : undefined,
                                       }}
                                     >
-                                      {Math.round(safeValue)}%
+                                      {safeValue.toFixed(2)}%
                                     </span>
                                   </div>
                                   <div className="statistics-member-ranking__breakdown-track">

@@ -1479,7 +1479,7 @@ export default function SprintPage() {
                 requestSprintConfirmation({
                   title: "Sync Data",
                   message:
-                    "This will replace the current sprint task data with the latest cards from Trello.",
+                    "This will update cards already on the sprint. New Trello cards are ignored unless they have the Ad Hoc label and are on Current Sprint or In Development.",
                   confirmLabel: "Sync Data",
                   accent: "#00c8ff",
                   onConfirm: () => void syncSprintData(),

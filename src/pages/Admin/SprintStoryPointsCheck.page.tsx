@@ -230,12 +230,12 @@ function isCurrentSprint(sprint: SprintOptionRow): boolean {
 }
 
 function getSprintRowMonthValue(sprint: SprintOptionRow): number | null {
-  if (sprint.sprint_month !== null && sprint.sprint_month !== undefined) {
-    return Number(sprint.sprint_month);
-  }
-
   if (sprint.month !== null && sprint.month !== undefined) {
     return Number(sprint.month);
+  }
+
+  if (sprint.sprint_month !== null && sprint.sprint_month !== undefined) {
+    return Number(sprint.sprint_month);
   }
 
   return null;

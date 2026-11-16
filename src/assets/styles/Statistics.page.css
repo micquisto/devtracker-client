@@ -1261,10 +1261,18 @@
 
 .statistics-metrics-trend {
   width: 100%;
+  height: auto;
+  overflow: visible;
   margin-top: 16px;
   margin-bottom: 16px;
-  padding: 16px 18px 12px;
+  padding: 16px 18px 28px;
   box-sizing: border-box;
+}
+
+.statistics-sprint-trend {
+  height: auto;
+  overflow: visible;
+  padding-bottom: 28px;
 }
 
 @media (max-width: 700px) {
@@ -1297,10 +1305,10 @@
 }
 
 .statistics-skill-radar__legend {
-  flex: 0 0 280px;
-  width: 280px;
-  max-width: 280px;
-  min-width: 240px;
+  flex: 0 0 310px;
+  width: 310px;
+  max-width: 310px;
+  min-width: 260px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1310,6 +1318,12 @@
   background: rgba(255, 255, 255, 0.02);
 }
 
+.statistics-skill-radar__legend-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .statistics-skill-radar__legend-title {
   font-size: 13px;
   font-family: "DM Mono", monospace;
@@ -1317,6 +1331,15 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: rgba(160, 210, 255, 0.78);
+}
+
+.statistics-skill-radar__legend-compare {
+  font-size: 11px;
+  font-family: "DM Mono", monospace;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(140, 190, 230, 0.7);
 }
 
 .statistics-skill-radar__legend-list {
@@ -1392,6 +1415,34 @@
   font-weight: 800;
   line-height: 1;
   white-space: nowrap;
+}
+
+.statistics-skill-radar__legend-change {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  font-size: 11px;
+  font-family: "DM Mono", monospace;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.statistics-skill-radar__legend-change--up {
+  color: #00e5a0;
+}
+
+.statistics-skill-radar__legend-change--down {
+  color: #ef4444;
+}
+
+.statistics-skill-radar__legend-change--flat {
+  color: rgba(180, 215, 255, 0.85);
+}
+
+.statistics-skill-radar__legend-change--none {
+  color: rgba(120, 170, 215, 0.55);
 }
 
 .statistics-skill-radar__legend-grade {

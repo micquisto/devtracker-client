@@ -50,7 +50,7 @@ function getSyncDataMessage(status: string): string {
     return "This will sync eligible Trello cards from For Planning, Current Sprint, and In Development as planned tasks for the current sprint. Existing current-sprint tasks are updated, missing cards are added, and cards no longer on those lists are removed from the current sprint only.";
   }
 
-  return "This will replace the current sprint task data with the latest cards from Trello. For Planning cards are not counted as planned tasks.";
+  return "This will update cards already on the sprint. New Trello cards are ignored unless they have the Ad Hoc label and are on Current Sprint or In Development.";
 }
 
 export default function SprintSyncDataAction({

@@ -13,8 +13,10 @@ import {
   CHART_LABEL_MAX_LINES,
   chartLegendStyle,
   chartLabelSvgProps,
+  fitVerticalChartLabelFontSize,
   wrapChartLabel,
 } from "@/lib/theme";
+import { VerticalSprintLabels } from "@/components/dashboard/VerticalSprintLabels";
 
 export type PerformanceScoresBySprintPoint = {
   id?: string;
@@ -141,6 +143,7 @@ type PerformanceScoresBySprintLineChartProps = {
   includeHoursAccumulated?: boolean;
   emptyPreviousLabel?: string;
   emptyEntriesLabel?: string;
+  verticalLabels?: boolean;
 };
 
 export function PerformanceScoresBySprintLineChart({
@@ -150,6 +153,7 @@ export function PerformanceScoresBySprintLineChart({
   includeHoursAccumulated = false,
   emptyPreviousLabel = "No previous sprint",
   emptyEntriesLabel = "No sprint data for the selected period.",
+  verticalLabels = false,
 }: PerformanceScoresBySprintLineChartProps) {
   const SERIES: Array<{ key: SeriesKey; label: string; color: string }> = [
     ...(includeOverallScore ? [OVERALL_SERIES] : []),
@@ -250,9 +254,21 @@ export function PerformanceScoresBySprintLineChart({
   const plotH = 148;
   const cW = W - pL - pR;
   const step = entries.length > 1 ? cW / (entries.length - 1) : 0;
+  const verticalLabelFit = fitVerticalChartLabelFontSize({
+    containerWidthPx: containerWidth,
+    viewBoxWidth: W,
+    plotWidth: cW,
+    entryCount: entries.length,
+    columnCount: 2,
+  });
+  const axisLabelFontSize = verticalLabels ? verticalLabelFit.fontSize : labelFontSize;
   const minSvgCssWidth = Math.max(
     340,
-    entries.length > 1 ? entries.length * Math.max(28, labelFontSize * 4.2) : 340,
+    verticalLabels
+      ? verticalLabelFit.minContainerWidthPx
+      : entries.length > 1
+        ? entries.length * Math.max(28, labelFontSize * 4.2)
+        : 340,
   );
   const displayWidthCss = Math.max(containerWidth, minSvgCssWidth, 280);
   const viewBoxToCss = displayWidthCss / W;
@@ -281,6 +297,10 @@ export function PerformanceScoresBySprintLineChart({
   };
 
   const wrappedLabels = entries.map((entry, index) => {
+    if (verticalLabels) {
+      return [entry.label];
+    }
+
     if (entry.labelLines && entry.labelLines.length > 0) {
       return entry.labelLines
         .map((line) => line.trim())
@@ -302,7 +322,7 @@ export function PerformanceScoresBySprintLineChart({
       (lines, index) => lines.length + (entries[index]?.sublabel ? 1 : 0),
     ),
   );
-  const pB = 14 + maxLabelLines * labelLineHeight;
+  const pB = verticalLabels ? 14 : 14 + maxLabelLines * labelLineHeight;
   const cH = plotH;
   const H = pT + cH + pB;
   const maxScore = 100;
@@ -498,18 +518,16 @@ export function PerformanceScoresBySprintLineChart({
         ) : (
           <div
             style={{
-              position: "relative",
               width: "100%",
               minWidth: minSvgCssWidth,
-              overflow: "visible",
-              paddingBottom: 8,
-              boxSizing: "border-box",
             }}
             onMouseLeave={() => setHovered(null)}
           >
+            <div style={{ position: "relative", overflow: "visible" }}>
             <svg
               viewBox={`0 0 ${W} ${H}`}
-              style={{ width: "100%", display: "block", overflow: "visible" }}
+              preserveAspectRatio="xMidYMid meet"
+              style={{ width: "100%", height: "auto", display: "block", overflow: "hidden" }}
             >
             <defs>
               <filter id={glowFilterId}>
@@ -620,39 +638,41 @@ export function PerformanceScoresBySprintLineChart({
                     style={{ opacity: animated ? 1 : 0, transition: "all 0.2s" }}
                   />
                 ))}
-                <text
-                  x={point.labelX}
-                  y={pT + cH + Math.max(10, labelFontSize + 2)}
-                  textAnchor={point.textAnchor}
-                  fill={Text.muted}
-                  className="chart-label"
-                  style={{
-                    fontSize: `${labelFontSize}px`,
-                    fontFamily: CHART_LABEL_FONT_FAMILY,
-                    fontWeight: CHART_LABEL_FONT_WEIGHT,
-                    letterSpacing: labelLetterSpacing,
-                    textTransform: CHART_LABEL_TEXT_TRANSFORM,
-                  }}
-                >
-                  {point.labelLines.map((line, lineIndex) => (
-                    <tspan
-                      key={`${point.key}-line-${lineIndex}`}
-                      x={point.labelX}
-                      dy={lineIndex === 0 ? 0 : labelLineHeight}
-                    >
-                      {line}
-                    </tspan>
-                  ))}
-                  {point.sublabel ? (
-                    <tspan
-                      x={point.labelX}
-                      dy={labelLineHeight}
-                      fill={Text.faint}
-                    >
-                      {point.sublabel}
-                    </tspan>
-                  ) : null}
-                </text>
+                {verticalLabels ? null : (
+                  <text
+                    x={point.labelX}
+                    y={pT + cH + Math.max(10, labelFontSize + 2)}
+                    textAnchor={point.textAnchor}
+                    fill={Text.muted}
+                    className="chart-label"
+                    style={{
+                      fontSize: `${labelFontSize}px`,
+                      fontFamily: CHART_LABEL_FONT_FAMILY,
+                      fontWeight: CHART_LABEL_FONT_WEIGHT,
+                      letterSpacing: labelLetterSpacing,
+                      textTransform: CHART_LABEL_TEXT_TRANSFORM,
+                    }}
+                  >
+                    {point.labelLines.map((line, lineIndex) => (
+                      <tspan
+                        key={`${point.key}-line-${lineIndex}`}
+                        x={point.labelX}
+                        dy={lineIndex === 0 ? 0 : labelLineHeight}
+                      >
+                        {line}
+                      </tspan>
+                    ))}
+                    {point.sublabel ? (
+                      <tspan
+                        x={point.labelX}
+                        dy={labelLineHeight}
+                        fill={Text.faint}
+                      >
+                        {point.sublabel}
+                      </tspan>
+                    ) : null}
+                  </text>
+                )}
               </g>
             ))}
 
@@ -732,6 +752,20 @@ export function PerformanceScoresBySprintLineChart({
                   </div>
                 )}
               </div>
+            ) : null}
+            </div>
+            {verticalLabels ? (
+              <VerticalSprintLabels
+                labels={points.map((point) => ({
+                  key: point.key,
+                  x: point.x,
+                  lines: point.sublabel
+                    ? [point.labelLines.join(" "), point.sublabel]
+                    : point.labelLines,
+                }))}
+                viewBoxWidth={W}
+                fontSize={axisLabelFontSize}
+              />
             ) : null}
           </div>
         )}

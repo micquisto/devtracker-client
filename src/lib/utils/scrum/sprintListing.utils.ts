@@ -128,22 +128,33 @@ const SPRINT_MONTH_SHORT_LABELS = [
   "Dec",
 ] as const;
 
+function readSprintMonthValue(
+  value: number | string | null | undefined,
+): number | null {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+
+  const month = Number(value);
+  if (!Number.isFinite(month) || month < 1 || month > 12) {
+    return null;
+  }
+
+  return month;
+}
+
 export function getSprintListingMonth(sprint: SprintListingLike): number | null {
   const sprintWithMonth = sprint as SprintListingLike & {
     sprint_month?: number | string | null;
     month?: number | string | null;
   };
 
-  const explicitMonth = sprintWithMonth.sprint_month ?? sprintWithMonth.month;
-  if (
-    explicitMonth !== null &&
-    explicitMonth !== undefined &&
-    Number.isFinite(Number(explicitMonth))
-  ) {
-    const month = Number(explicitMonth);
-    if (month >= 1 && month <= 12) {
-      return month;
-    }
+  // Sprint Data edits `month`. Prefer it so Accountabilities and Statistics follow that override.
+  const explicitMonth =
+    readSprintMonthValue(sprintWithMonth.month) ??
+    readSprintMonthValue(sprintWithMonth.sprint_month);
+  if (explicitMonth !== null) {
+    return explicitMonth;
   }
 
   const startDate = parseSprintListingDate(sprint.start_date);

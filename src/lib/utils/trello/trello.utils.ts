@@ -4,7 +4,11 @@ import {
   trelloRequest,
   type TrelloRequestParams,
 } from "./trello.client";
-import { isForPlanningTrelloList } from "./trello.listNames";
+import {
+  canonicalizeTrelloListName,
+  isForPlanningTrelloList,
+  trelloListNameIncludes,
+} from "./trello.listNames";
 
 export type { TrelloParamValue, TrelloRequestParams } from "./trello.client";
 export {
@@ -149,6 +153,7 @@ export type GetTrelloSprintCardsOptions = {
   dateRange?: TrelloDateRange | null;
   includeCardDetails?: boolean;
   memberIds?: string[] | "all" | null;
+  listNameMatch?: "exact" | "contains";
   customFieldNames?: string[] | null;
   storyPointFieldNames?: string[];
   storyPointSource?: TrelloStoryPointReadSource;
@@ -208,6 +213,44 @@ export function getTrelloListCards(
   params: TrelloRequestParams = { fields: "all", members: true, labels: true },
 ): Promise<TrelloCard[]> {
   return trelloRequest<TrelloCard[]>(`/lists/${listId}/cards`, params);
+}
+
+async function getOpenTrelloListCards(listId: string): Promise<TrelloCard[]> {
+  const requests: TrelloRequestParams[] = [
+    {
+      filter: "open",
+      // `labels` has to be a card field. `labels=true` is ignored on this route,
+      // and a successful response without label names makes Ad hoc cards look planned.
+      fields: "id,name,desc,idList,idBoard,idMembers,idShort,shortLink,shortUrl,url,closed,labels",
+      members: true,
+      member_fields: "id,fullName,username",
+      labels: "all",
+      customFieldItems: true,
+      pluginData: true,
+    },
+    {
+      filter: "open",
+      fields: "all",
+      members: true,
+      labels: true,
+      customFieldItems: true,
+      pluginData: true,
+    },
+  ];
+  let lastError: unknown;
+
+  for (const params of requests) {
+    try {
+      const cards = await getTrelloListCards(listId, params);
+      return Array.isArray(cards) ? cards : [];
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error(`Unable to fetch Trello cards for list ${listId}.`);
 }
 
 export function getTrelloBoardCards(
@@ -376,6 +419,7 @@ export async function getTrelloSprintCards(
     dateRange = null,
     includeCardDetails = false,
     memberIds = null,
+    listNameMatch = "exact",
     customFieldNames = null,
     storyPointFieldNames,
     storyPointSource = "auto",
@@ -386,7 +430,9 @@ export async function getTrelloSprintCards(
     : await getTrelloMemberBoards();
   const selectedMemberIds = await resolveTrelloMemberIds(memberIds);
   const selectedListNames = new Set(
-    (listNames?.length ? listNames : [currentSprintListName]).map(normalizeName),
+    (listNames?.length ? listNames : [currentSprintListName]).map((name) =>
+      canonicalizeTrelloListName(name),
+    ),
   );
   const selectedListIds = new Set(listIds ?? []);
 
@@ -403,11 +449,17 @@ export async function getTrelloSprintCards(
     const boardUsesStoryPointPowerUp = boardPlugins.some((plugin) =>
       storyPointPluginIds.includes(plugin.idPlugin),
     );
-    const targetLists = lists.filter(
-      (list) =>
-        selectedListIds.has(list.id) ||
-        (!selectedListIds.size && selectedListNames.has(normalizeName(list.name))),
-    );
+    const targetLists = lists.filter((list) => {
+      if (selectedListIds.has(list.id)) return true;
+      if (selectedListIds.size) return false;
+      if (listNameMatch === "contains") {
+        return [...selectedListNames].some((name) =>
+          trelloListNameIncludes(list.name, name),
+        );
+      }
+
+      return selectedListNames.has(canonicalizeTrelloListName(list.name));
+    });
 
     for (const list of targetLists) {
       const listStoryPointSource =
@@ -416,13 +468,7 @@ export async function getTrelloSprintCards(
             ? "auto"
             : "pluginOnly"
           : storyPointSource;
-      const cards = await getTrelloListCards(list.id, {
-        fields: "all",
-        members: true,
-        labels: true,
-        customFieldItems: true,
-        pluginData: true,
-      });
+      const cards = await getOpenTrelloListCards(list.id);
 
       for (const card of cards) {
         if (!matchesMembers(card, selectedMemberIds)) continue;
@@ -572,6 +618,13 @@ function buildTrelloSprintCard({
     historyActivity,
     comments,
   };
+}
+
+export function getTrelloCustomFieldValueMap(
+  customFields: TrelloCustomField[],
+  customFieldItems: TrelloCustomFieldItem[],
+): Record<string, string | number | boolean | null> {
+  return getTrelloCustomFieldValues(customFields, customFieldItems, null);
 }
 
 function getTrelloCustomFieldValues(

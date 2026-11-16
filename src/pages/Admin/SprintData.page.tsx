@@ -10,6 +10,7 @@ import {
   updateSupabaseRows,
 } from "@/lib/supabase";
 import {
+  getSprintListingMonth,
   getSprintListingYear,
   getSprintQuarterGroupLabel,
 } from "@/lib/utils";
@@ -70,10 +71,22 @@ type SprintUpdateRow = {
   start_date: string;
   end_date: string;
   month: number;
+  sprint_year: number;
+  sprint_quarter: number;
+  sprint_month: number;
   status: string;
   criteria_set_id: string | null;
   grading_set_id: string | null;
 };
+
+const ACCOUNTABILITIES_PERIOD_TABLES = [
+  "accountabilities_metric_comments",
+  "accountabilities_ongoing_projects",
+  "accountabilities_challenges",
+  "accountabilities_plans_next_steps",
+  "accountabilities_team_goals",
+  "accountabilities_notable_highlights",
+] as const;
 
 type CriteriaSetOption = {
   id: string;
@@ -189,15 +202,36 @@ function buildSprintName(form: SprintDataFormState): string {
 }
 
 function buildSprintUpdateRow(form: SprintDataEditFormState): SprintUpdateRow {
+  const month = Number(form.month);
+
   return {
     name: buildSprintName(form),
     sprint_number: Number(form.sprintNumber),
     start_date: form.startDate,
     end_date: form.endDate,
-    month: Number(form.month),
+    month,
+    sprint_year: Number(form.year),
+    sprint_quarter: Number(form.quarter),
+    sprint_month: month,
     status: form.status,
     criteria_set_id: toOptionalId(form.criteriaSetId),
     grading_set_id: toOptionalId(form.gradingSetId),
+  };
+}
+
+function sprintUpdateRowWithoutGeneratedPeriod(row: SprintUpdateRow): Omit<
+  SprintUpdateRow,
+  "sprint_year" | "sprint_quarter" | "sprint_month"
+> {
+  return {
+    name: row.name,
+    sprint_number: row.sprint_number,
+    start_date: row.start_date,
+    end_date: row.end_date,
+    month: row.month,
+    status: row.status,
+    criteria_set_id: row.criteria_set_id,
+    grading_set_id: row.grading_set_id,
   };
 }
 
@@ -391,6 +425,96 @@ function getSprintSaveErrorMessage(
   return message;
 }
 
+function isGeneratedColumnWriteError(error: unknown): boolean {
+  const code =
+    error && typeof error === "object" && "code" in error && typeof error.code === "string"
+      ? error.code
+      : "";
+  const message = `${code} ${getErrorMessage(error, "")}`;
+
+  return (
+    code === "428C9" ||
+    /generated column/i.test(message) ||
+    /non-DEFAULT value/i.test(message)
+  );
+}
+
+async function updateSprintRow(sprintId: string, row: SprintUpdateRow): Promise<SprintContextRow | undefined> {
+  try {
+    const [updatedSprint] = await updateSupabaseRows<SprintContextRow, SprintUpdateRow>(
+      "sprints",
+      row,
+      { eq: { id: sprintId }, select: SPRINT_SELECT },
+    );
+    return updatedSprint;
+  } catch (error) {
+    if (!isGeneratedColumnWriteError(error)) {
+      throw error;
+    }
+  }
+
+  const [updatedSprint] = await updateSupabaseRows<
+    SprintContextRow,
+    ReturnType<typeof sprintUpdateRowWithoutGeneratedPeriod>
+  >("sprints", sprintUpdateRowWithoutGeneratedPeriod(row), {
+    eq: { id: sprintId },
+    select: SPRINT_SELECT,
+  });
+  return updatedSprint;
+}
+
+async function syncSprintTaskScoreMonth(sprintId: string, month: number): Promise<void> {
+  await updateSupabaseRows<{ id: string }, { month: number }>("sprint_task_scores", { month }, {
+    eq: { sprint_id: sprintId },
+    select: "id",
+  });
+}
+
+async function moveSoleSprintAccountabilitiesPeriod(
+  sprint: SprintContextRow,
+  sprints: SprintContextRow[],
+  nextYear: number,
+  nextMonth: number,
+): Promise<"unchanged" | "moved" | "shared"> {
+  const previousYear = getSprintListingYear(sprint);
+  const previousMonth = getSprintListingMonth(sprint);
+  if (previousMonth === null || (previousYear === nextYear && previousMonth === nextMonth)) {
+    return "unchanged";
+  }
+
+  const anotherSprintKeepsThisMonth = sprints.some((candidate) => {
+    if (candidate.id === sprint.id) {
+      return false;
+    }
+
+    return (
+      getSprintListingYear(candidate) === previousYear &&
+      getSprintListingMonth(candidate) === previousMonth
+    );
+  });
+  if (anotherSprintKeepsThisMonth) {
+    return "shared";
+  }
+
+  await Promise.all(
+    ACCOUNTABILITIES_PERIOD_TABLES.map((table) =>
+      updateSupabaseRows<
+        { id: string },
+        { sprint_year: number; sprint_month: number }
+      >(
+        table,
+        { sprint_year: nextYear, sprint_month: nextMonth },
+        {
+          eq: { sprint_year: previousYear, sprint_month: previousMonth },
+          select: "id",
+        },
+      ),
+    ),
+  );
+
+  return "moved";
+}
+
 function sprintDateRangesOverlap(
   startDateA: string,
   endDateA: string,
@@ -458,7 +582,11 @@ function sprintToEditForm(sprint: SprintContextRow): SprintDataEditFormState {
     sprintNumber: String(sprint.sprint_number),
     startDate: sprint.start_date,
     endDate: sprint.end_date,
-    month: String(sprint.month ?? parseDateOnly(sprint.start_date).getUTCMonth() + 1),
+    month: String(
+      sprint.month ??
+        sprint.sprint_month ??
+        parseDateOnly(sprint.start_date).getUTCMonth() + 1,
+    ),
     status: sprint.status ?? "planning",
     criteriaSetId: sprint.criteria_set_id ?? "",
     gradingSetId: sprint.grading_set_id ?? "",
@@ -747,13 +875,14 @@ export default function SprintDataPage() {
 
     try {
       const row = buildSprintUpdateRow(editForm);
-      const [updatedSprint] = await updateSupabaseRows<
-        SprintContextRow,
-        SprintUpdateRow
-      >("sprints", row, {
-        eq: { id: editingSprint.id },
-        select: SPRINT_SELECT,
-      });
+      const updatedSprint = await updateSprintRow(editingSprint.id, row);
+      await syncSprintTaskScoreMonth(editingSprint.id, row.sprint_month);
+      const accountabilitiesMove = await moveSoleSprintAccountabilitiesPeriod(
+        editingSprint,
+        sprints,
+        row.sprint_year,
+        row.sprint_month,
+      );
 
       if (updatedSprint) {
         setSprints((current) =>
@@ -768,7 +897,13 @@ export default function SprintDataPage() {
 
       setEditingSprint(null);
       setEditForm({ ...INITIAL_FORM, status: "planning" });
-      setSuccess(`Updated sprint data for ${row.name}.`);
+      const successMessage =
+        accountabilitiesMove === "shared"
+          ? `Updated sprint data for ${row.name}. Scores now use the new month. Accountabilities notes stay on the previous month because other sprints still use it.`
+          : accountabilitiesMove === "moved"
+            ? `Updated sprint data for ${row.name}. Related month records were updated.`
+            : `Updated sprint data for ${row.name}.`;
+      setSuccess(successMessage);
     } catch (submitError) {
       setError(
         getSprintSaveErrorMessage(

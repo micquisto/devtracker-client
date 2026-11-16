@@ -118,7 +118,8 @@ const FLOW_STEPS: FlowStep[] = [
     summary: "Apply status-aware card filtering.",
     details: [
       "When sprint status is planning, eligible cards come from For Planning, Current Sprint, and In Development (excluding Ad hoc) and sync as planned.",
-      "When sprint status is active, For Planning cards use sp_type done, not planned.",
+      "When sprint status is active, new cards are not added unless they have the Ad Hoc label and are on Current Sprint or In Development.",
+      "When sprint status is active, existing planned tasks stay on the sprint and are only updated.",
       "Non-Ad hoc cards require the required Trello member and another Supabase member.",
       "Ad hoc cards on Current Sprint or In Development with a Supabase assignee are inserted or updated by Trello card id.",
       "Ad hoc cards require custom Status not Done.",
@@ -146,10 +147,11 @@ const FLOW_STEPS: FlowStep[] = [
     summary: "Write mapped tasks to Supabase.",
     details: [
       "Planning deletes all tasks for the current sprint only, then rebuilds the list from Trello.",
-      "Active/completed/done preserve planned and adhoc rows.",
+      "Active sync preserves the planned list. Existing planned rows are updated (list, story points, assignee, developer, member, title, description, and custom fields) and no new planned row is inserted.",
+      "Active sync inserts a new task only for an eligible Ad Hoc card.",
       "Preserved rows are updated by task id with latest Trello details including trello_list_name.",
       "Preserved sp_type is not changed, except Blocked cards become blocked.",
-      "Non-preserved rows are deleted and new Trello rows are inserted.",
+      "Stale non-planned rows whose Trello card is no longer in the sync set are deleted. Cards still on the board are updated in place.",
     ],
     output: "Final saved tasks for the sprint.",
     accent: Palette.orange,

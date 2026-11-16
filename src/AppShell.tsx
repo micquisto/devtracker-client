@@ -10,6 +10,7 @@ import {
   StatisticsPage,
   AccountabilitiesPage,
   TasksListPage,
+  SprintBacklogsPage,
   PlanningPokerPage,
   TestPage,
   AppFlowPage,
@@ -72,6 +73,7 @@ const NAV: NavEntry[] = [
     id: "scrum", label: "Scrum", icon: "scrum",
     children: [
       { id: "scrum-sprint", label: "Sprint" },
+      { id: "scrum-sprint-backlogs", label: "Sprint Backlogs" },
       { id: "scrum-tasks-list", label: "Tasks List" },
       { id: "scrum-story-points", label: "Story Points" },
       { id: "scrum-planning-poker", label: "Planning Poker" },
@@ -686,6 +688,10 @@ function PageContent({ active }: { active: string }) {
 
   if (active === "scrum-sprint") {
     return <SprintPage />;
+  }
+
+  if (active === "scrum-sprint-backlogs") {
+    return <SprintBacklogsPage />;
   }
 
   if (active === "scrum-tasks-list") {

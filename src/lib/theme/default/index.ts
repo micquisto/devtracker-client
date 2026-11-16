@@ -28,6 +28,7 @@ export {
   chartLabelStyle,
   chartLegendStyle,
   chartLabelSvgProps,
+  fitVerticalChartLabelFontSize,
   wrapChartLabel,
 } from "./ChartTypography";
 export { default as Icon, Icon as Icons } from "./Icons";
