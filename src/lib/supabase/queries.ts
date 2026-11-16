@@ -1,7 +1,13 @@
 import { supabase } from "./client";
 
 type SupabaseFilterValue = string | number | boolean | null;
-type SupabaseValue = string | number | boolean | null | Record<string, unknown>;
+type SupabaseValue =
+  | string
+  | number
+  | boolean
+  | null
+  | Record<string, unknown>
+  | readonly unknown[];
 type SupabaseRow = Record<string, SupabaseValue>;
 
 type SupabaseInFilterValue = string | number;

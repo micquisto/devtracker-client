@@ -8,7 +8,7 @@ import { getSupabaseRows } from "@/lib/supabase";
 import { getTrelloCardDateCreated } from "@/lib/utils/trello/trello.utils";
 import {
   compareMembersByLastName,
-  isScoreboardIncludedMember,
+  isScoreboardIncludedMemberRole,
 } from "@/lib/utils/scrum/scoreboardMembers.utils";
 import {
   NORMALIZED_TRELLO_FOR_PLANNING_LIST_NAME,
@@ -465,7 +465,7 @@ function buildBoardMembers(
     if (membersById.has(selectedMemberId)) includedIds.add(selectedMemberId);
   } else {
     for (const member of membersById.values()) {
-      if (isScoreboardIncludedMember(member) || visibleAssignees.has(member.id)) {
+      if (isScoreboardIncludedMemberRole(member.role) || visibleAssignees.has(member.id)) {
         includedIds.add(member.id);
       }
     }

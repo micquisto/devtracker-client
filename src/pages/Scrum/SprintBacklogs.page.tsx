@@ -600,7 +600,8 @@ function snapshotNeedsDetailRefresh(rows: BacklogListRow[]): boolean {
 
 async function fetchOnDeckBacklogRows(members: MemberRow[]): Promise<BacklogListInsert[]> {
   const cardMember = members.find(isBacklogCardMember);
-  if (!cardMember?.trello_member_id) {
+  const requiredMemberId = cardMember?.trello_member_id ?? null;
+  if (!requiredMemberId) {
     throw new Error(`No member found with Trello username "${CARD_MEMBER_USERNAME}".`);
   }
 
@@ -618,7 +619,7 @@ async function fetchOnDeckBacklogRows(members: MemberRow[]): Promise<BacklogList
   ]);
   const memberCards = cardBatches
     .flat()
-    .filter((card) => cardHasRequiredMember(card, cardMember.trello_member_id));
+    .filter((card) => cardHasRequiredMember(card, requiredMemberId));
   const cardsById = new Map(memberCards.map((card) => [card.id, card]));
   const customFieldItems = await Promise.all(
     Array.from(cardsById.values()).map(async (card) => {
@@ -653,7 +654,7 @@ async function fetchOnDeckBacklogRows(members: MemberRow[]): Promise<BacklogList
         cardWithFields,
         members,
         assigneeLookup,
-        cardMember.trello_member_id,
+        requiredMemberId,
       ),
       developer: developerValue,
       date_added: readDateAdded(cardWithFields),
