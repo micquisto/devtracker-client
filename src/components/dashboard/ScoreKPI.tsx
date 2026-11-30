@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import Card from "@/components/shared/Containers/Card";
 import { Palette, Semantic, Text } from "@/lib/theme";
 
@@ -74,6 +74,109 @@ function ContributionDial({
         </span>
       ) : null}
     </div>
+  );
+}
+
+function PeriodScore({
+  value,
+  grade,
+  label,
+  color,
+  maxSize,
+}: {
+  value: string;
+  grade?: string;
+  label: string;
+  color?: string;
+  maxSize: number;
+}) {
+  const columnRef = useRef<HTMLSpanElement>(null);
+  const valueRef = useRef<HTMLSpanElement>(null);
+  const [size, setSize] = useState(maxSize);
+
+  useLayoutEffect(() => {
+    const column = columnRef.current;
+    const valueNode = valueRef.current;
+    if (!column || !valueNode) return;
+
+    const fit = () => {
+      const available = column.clientWidth;
+      if (available <= 0) return;
+
+      let next = maxSize;
+      valueNode.style.fontSize = `${next}px`;
+      while (next > 11 && valueNode.scrollWidth > available) {
+        next -= 1;
+        valueNode.style.fontSize = `${next}px`;
+      }
+      setSize(next);
+    };
+
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(column);
+    return () => observer.disconnect();
+  }, [maxSize, value]);
+
+  return (
+    <span
+      ref={columnRef}
+      style={{
+        display: "flex",
+        flex: "1 1 0",
+        flexDirection: "column",
+        alignItems: "center",
+        minWidth: 0,
+        maxWidth: "100%",
+        overflow: "hidden",
+        textAlign: "center",
+        gap: 6,
+      }}
+    >
+      <span
+        ref={valueRef}
+        style={{
+          maxWidth: "100%",
+          fontSize: size,
+          color,
+          lineHeight: 1,
+          whiteSpace: "nowrap",
+        }}
+      >
+        {value}
+      </span>
+      {grade ? (
+        <span
+          style={{
+            maxWidth: "100%",
+            fontSize: size,
+            fontWeight: 700,
+            fontFamily: "'DM Sans',sans-serif",
+            color,
+            letterSpacing: 0,
+            lineHeight: 1,
+            whiteSpace: "nowrap",
+          }}
+        >
+          {grade}
+        </span>
+      ) : null}
+      <span
+        style={{
+          maxWidth: "100%",
+          overflow: "hidden",
+          fontSize: 12,
+          fontWeight: 500,
+          fontFamily: "'DM Sans',sans-serif",
+          color: Text.subtle,
+          letterSpacing: 0,
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+      >
+        {label}
+      </span>
+    </span>
   );
 }
 
@@ -164,7 +267,13 @@ const ScoreKPI = ({
       <div
         style={{
           position: "relative",
-          alignSelf: centerContent ? "center" : "flex-start",
+          alignSelf: periods?.length
+            ? "stretch"
+            : centerContent
+              ? "center"
+              : "flex-start",
+          width: periods?.length ? "100%" : undefined,
+          minWidth: 0,
           fontSize: label === "Rank" ? 44 : periods?.length ? 22 : 28,
           fontWeight: 800,
           fontFamily: "'DM Mono',monospace",
@@ -182,55 +291,20 @@ const ScoreKPI = ({
               display: "flex",
               alignItems: "flex-end",
               justifyContent: "center",
-              gap: 18,
+              width: "100%",
+              minWidth: 0,
+              gap: "clamp(6px, 2%, 14px)",
             }}
           >
             {periods.map((period, index) => (
-              <span
+              <PeriodScore
                 key={`${period.label}-${index}`}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  textAlign: "center",
-                  gap: 6,
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: period.valueSize ?? (period.emphasized ? 34 : 18),
-                    color: period.color,
-                    lineHeight: 1,
-                  }}
-                >
-                  {period.value}
-                </span>
-                {period.grade && (
-                  <span
-                    style={{
-                      fontSize: period.emphasized ? 34 : 18,
-                      fontWeight: 700,
-                      fontFamily: "'DM Sans',sans-serif",
-                      color: period.color,
-                      letterSpacing: 0,
-                      lineHeight: 1,
-                    }}
-                  >
-                    {period.grade}
-                  </span>
-                )}
-                <span
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 500,
-                    fontFamily: "'DM Sans',sans-serif",
-                    color: Text.subtle,
-                    letterSpacing: 0,
-                  }}
-                >
-                  {period.label}
-                </span>
-              </span>
+                value={period.value}
+                grade={period.grade}
+                label={period.label}
+                color={period.color}
+                maxSize={period.valueSize ?? (period.emphasized ? 34 : 18)}
+              />
             ))}
           </span>
         ) : (
