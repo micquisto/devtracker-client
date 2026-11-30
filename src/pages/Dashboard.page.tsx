@@ -1021,6 +1021,7 @@ function MemberDashboardLoadingText() {
   const [typed, setTyped] = useState("");
 
   useEffect(() => {
+    const typeDurationMs = 700;
     let timeoutId = 0;
     let cancelled = false;
     let message =
@@ -1028,7 +1029,7 @@ function MemberDashboardLoadingText() {
         Math.floor(Math.random() * MEMBER_DASHBOARD_LOADING_MESSAGES.length)
       ] ?? MEMBER_DASHBOARD_LOADING_MESSAGES[0];
     let index = 0;
-    let deleting = false;
+    let startedAt = performance.now();
 
     const schedule = (delay: number) => {
       timeoutId = window.setTimeout(tick, delay);
@@ -1037,30 +1038,26 @@ function MemberDashboardLoadingText() {
     const tick = () => {
       if (cancelled) return;
 
-      if (!deleting) {
-        index += 1;
-        setTyped(message.slice(0, index));
-        if (index >= message.length) {
-          deleting = true;
-          schedule(700);
-          return;
-        }
-        schedule(46);
+      index += 1;
+      setTyped(message.slice(0, index));
+
+      if (index >= message.length) {
+        message = nextMemberDashboardLoadingMessage(message);
+        index = 0;
+        timeoutId = window.setTimeout(() => {
+          if (cancelled) return;
+          startedAt = performance.now();
+          setTyped("");
+          schedule(typeDurationMs / Math.max(message.length, 1));
+        }, 0);
         return;
       }
 
-      index -= 1;
-      setTyped(message.slice(0, Math.max(index, 0)));
-      if (index <= 0) {
-        deleting = false;
-        message = nextMemberDashboardLoadingMessage(message);
-        schedule(160);
-        return;
-      }
-      schedule(24);
+      const nextAt = startedAt + (typeDurationMs * (index + 1)) / message.length;
+      schedule(Math.max(0, nextAt - performance.now()));
     };
 
-    schedule(46);
+    schedule(typeDurationMs / Math.max(message.length, 1));
 
     return () => {
       cancelled = true;
