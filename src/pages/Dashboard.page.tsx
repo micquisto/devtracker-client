@@ -14,6 +14,7 @@ import {
   getSprintListingMonth,
   getSprintListingQuarter,
   getSprintListingSortTimestamp,
+  getSprintListingYear,
   getSprintMonthShortLabel,
 } from "@/lib/utils/scrum/sprintListing.utils";
 import {
@@ -96,6 +97,7 @@ type DashboardSprintRow = {
   sprint_quarter?: number | null;
   sprint_month?: number | null;
   month?: number | null;
+  is_current?: number | boolean | null;
 };
 
 type DashboardMemberRow = {
@@ -347,8 +349,12 @@ type OutstandingScorePeriod = {
 };
 
 function formatOutstandingScore(value: number | null): string {
-  if (value === null) return "—";
-  return `${Math.round(value)}%`;
+  if (value === null || !Number.isFinite(value)) return "—";
+  return `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}%`;
+}
+
+function isDashboardCurrentSprint(sprint: DashboardSprintRow): boolean {
+  return sprint.is_current === 1 || sprint.is_current === true;
 }
 
 function toOutstandingPeriod(
@@ -1154,7 +1160,7 @@ export default function DashboardPage() {
         const previousMonthYear = currentMonth === 1 ? year - 1 : year;
         const today = `${year}-${String(currentMonth).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
         const sprintSelect =
-          "id,name,start_date,end_date,sprint_year,sprint_quarter,sprint_month,month";
+          "id,name,start_date,end_date,sprint_year,sprint_quarter,sprint_month,month,is_current";
         const [yearSprints, previousYearSprints, members] = await Promise.all([
           getSupabaseRows<DashboardSprintRow>("sprints", {
             select: sprintSelect,
@@ -1209,12 +1215,54 @@ export default function DashboardPage() {
             );
           })
           .map((sprint) => sprint.id);
+        const loadedSprints = [...yearSprints, ...previousYearSprints];
+        const metricsSprints = loadedSprints.filter(
+          (sprint) => !isDashboardCurrentSprint(sprint),
+        );
+        const metricsYearSprintIds = metricsSprints
+          .filter((sprint) => getSprintListingYear(sprint) === year)
+          .map((sprint) => sprint.id);
+        const metricsQuarterSprintIds = metricsSprints
+          .filter(
+            (sprint) =>
+              getSprintListingYear(sprint) === lastQuarterYear &&
+              getSprintListingQuarter(sprint) === lastQuarter,
+          )
+          .map((sprint) => sprint.id);
+        const latestMetricsMonth = loadedSprints.reduce<{
+          year: number;
+          month: number;
+        } | null>((latest, sprint) => {
+          const sprintYear = getSprintListingYear(sprint);
+          const sprintMonth = getSprintListingMonth(sprint);
+          if (sprintYear <= 0 || sprintMonth === null) return latest;
+          if (
+            !latest ||
+            sprintYear > latest.year ||
+            (sprintYear === latest.year && sprintMonth > latest.month)
+          ) {
+            return { year: sprintYear, month: sprintMonth };
+          }
+          return latest;
+        }, null);
+        const metricsLatestMonthSprintIds = latestMetricsMonth
+          ? metricsSprints
+              .filter(
+                (sprint) =>
+                  getSprintListingYear(sprint) === latestMetricsMonth.year &&
+                  getSprintListingMonth(sprint) === latestMetricsMonth.month,
+              )
+              .map((sprint) => sprint.id)
+          : [];
         const scoreSprintIds = [
           ...new Set([
             ...yearSprintIds,
             ...currentMonthSprintIds,
             ...previousMonthSprintIds,
             ...lastQuarterSprintIds,
+            ...metricsYearSprintIds,
+            ...metricsQuarterSprintIds,
+            ...metricsLatestMonthSprintIds,
           ]),
         ];
         const scores =
@@ -1236,21 +1284,28 @@ export default function DashboardPage() {
               scoreSubjectId,
               members,
               scores,
-              lastQuarterSprintIds,
+              metricsQuarterSprintIds,
             ),
           ),
           toOutstandingPeriod(
             "Overall",
-            getOutstandingScore(scoreSubjectId, members, scores, yearSprintIds),
-            true,
-          ),
-          toOutstandingPeriod(
-            OUTSTANDING_MONTH_LABELS[currentMonth - 1] ?? "Month",
             getOutstandingScore(
               scoreSubjectId,
               members,
               scores,
-              currentMonthSprintIds,
+              metricsYearSprintIds,
+            ),
+            true,
+          ),
+          toOutstandingPeriod(
+            latestMetricsMonth
+              ? getSprintMonthShortLabel(latestMetricsMonth.month)
+              : (OUTSTANDING_MONTH_LABELS[currentMonth - 1] ?? "Month"),
+            getOutstandingScore(
+              scoreSubjectId,
+              members,
+              scores,
+              metricsLatestMonthSprintIds,
             ),
           ),
         ];
