@@ -10,6 +10,37 @@
   }
 }
 
+@keyframes member-dashboard-load-flash {
+  0% {
+    opacity: 0;
+  }
+
+  40% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+.member-dashboard-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 160px);
+  text-align: center;
+}
+
+.member-dashboard-loading__text {
+  color: #00c8ff;
+  font-family: "DM Mono", monospace;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  animation: member-dashboard-load-flash 0.5s ease;
+}
+
 @media (max-width: 1180px) {
   .task-count-row {
     grid-template-columns: repeat(9, minmax(118px, 1fr)) !important;

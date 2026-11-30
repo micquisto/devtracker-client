@@ -999,6 +999,44 @@ function MemberCurrentSprintPanel({
   );
 }
 
+const MEMBER_DASHBOARD_LOADING_MESSAGES = [
+  "Pulling latest metrics...",
+  "Crunching your numbers...",
+  "Syncing live data...",
+  "Building your charts...",
+  "Aggregating reports...",
+];
+
+function MemberDashboardLoadingText() {
+  const [message, setMessage] = useState(
+    () =>
+      MEMBER_DASHBOARD_LOADING_MESSAGES[
+        Math.floor(Math.random() * MEMBER_DASHBOARD_LOADING_MESSAGES.length)
+      ] ?? MEMBER_DASHBOARD_LOADING_MESSAGES[0],
+  );
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setMessage((current) => {
+        const choices = MEMBER_DASHBOARD_LOADING_MESSAGES.filter(
+          (item) => item !== current,
+        );
+        return (
+          choices[Math.floor(Math.random() * choices.length)] ?? current
+        );
+      });
+    }, 500);
+
+    return () => window.clearInterval(intervalId);
+  }, []);
+
+  return (
+    <div key={message} className="member-dashboard-loading__text">
+      {message}
+    </div>
+  );
+}
+
 /* ─── MAIN DASHBOARD PAGE ───────────────────── */
 export default function DashboardPage() {
   const [mounted, setMounted] = useState(false);
@@ -1008,6 +1046,7 @@ export default function DashboardPage() {
   );
   const [dashboardTitle, setDashboardTitle] = useState("Team Dashboard");
   const [dashboardReady, setDashboardReady] = useState(false);
+  const [memberDashboardLoading, setMemberDashboardLoading] = useState(false);
   const [yearRank, setYearRank] = useState<number | null>(null);
   const [monthRankComparison, setMonthRankComparison] =
     useState<MonthRankComparison | null>(null);
@@ -1064,6 +1103,10 @@ export default function DashboardPage() {
         const isMemberDashboard = Boolean(
           member?.id && isScoreboardIncludedMemberRole(member.role),
         );
+
+        if (syncAfterLoad && isMemberDashboard && !cancelled) {
+          setMemberDashboardLoading(true);
+        }
 
         const now = new Date();
         const year = now.getFullYear();
@@ -1463,6 +1506,10 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
+    if (dashboardReady) setMemberDashboardLoading(false);
+  }, [dashboardReady]);
+
+  useEffect(() => {
     if (!dashboardReady || dashboardTitle === "My Dashboard") return;
 
     let cancelled = false;
@@ -1569,6 +1616,14 @@ export default function DashboardPage() {
   ];
 
   const activeLabel = getFilterLabel(filter);
+
+  if (memberDashboardLoading && !dashboardReady) {
+    return (
+      <div className="member-dashboard-loading" aria-live="polite">
+        <MemberDashboardLoadingText />
+      </div>
+    );
+  }
 
   return (
     <div style={{ padding: "20px 0 40px" }}>
