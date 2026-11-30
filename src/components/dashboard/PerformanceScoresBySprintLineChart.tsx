@@ -32,6 +32,7 @@ export type PerformanceScoresBySprintPoint = {
   overallScore?: number | null;
   hoursAccumulated?: number | null;
   storyPoints?: number | null;
+  rank?: number | null;
 };
 
 type SeriesKey =
@@ -43,7 +44,8 @@ type SeriesKey =
   | "professionalism"
   | "overallScore"
   | "hoursAccumulated"
-  | "storyPoints";
+  | "storyPoints"
+  | "rank";
 
 const BASE_SERIES: Array<{
   key: Exclude<SeriesKey, "overallScore" | "hoursAccumulated">;
@@ -74,6 +76,12 @@ const STORY_POINTS_SERIES: { key: "storyPoints"; label: string; color: string } 
   key: "storyPoints",
   label: "Story Points",
   color: Palette.cyan,
+};
+
+const RANK_SERIES: { key: "rank"; label: string; color: string } = {
+  key: "rank",
+  label: "Rank",
+  color: Palette.indigo,
 };
 
 const LABEL_MAX_LINES = Math.max(CHART_LABEL_MAX_LINES, 5);
@@ -150,12 +158,15 @@ type PerformanceScoresBySprintLineChartProps = {
   includeOverallScore?: boolean;
   includeHoursAccumulated?: boolean;
   includeStoryPoints?: boolean;
+  includeRank?: boolean;
   includeSkillSeries?: boolean;
   overallScoreLabel?: string;
   overallScoreColor?: string;
   hoursAccumulatedLabel?: string;
   hoursAccumulatedColor?: string;
   storyPointsColor?: string;
+  rankLabel?: string;
+  rankColor?: string;
   emptyPreviousLabel?: string;
   emptyEntriesLabel?: string;
   verticalLabels?: boolean;
@@ -167,12 +178,15 @@ export function PerformanceScoresBySprintLineChart({
   includeOverallScore = false,
   includeHoursAccumulated = false,
   includeStoryPoints = false,
+  includeRank = false,
   includeSkillSeries = true,
   overallScoreLabel = "Overall Score",
   overallScoreColor = OVERALL_SERIES.color,
   hoursAccumulatedLabel = "Hours Accumulated",
   hoursAccumulatedColor = HOURS_SERIES.color,
   storyPointsColor = STORY_POINTS_SERIES.color,
+  rankLabel = RANK_SERIES.label,
+  rankColor = RANK_SERIES.color,
   emptyPreviousLabel = "No previous sprint",
   emptyEntriesLabel = "No sprint data for the selected period.",
   verticalLabels = false,
@@ -187,6 +201,9 @@ export function PerformanceScoresBySprintLineChart({
       : []),
     ...(includeHoursAccumulated
       ? [{ ...HOURS_SERIES, label: hoursAccumulatedLabel, color: hoursAccumulatedColor }]
+      : []),
+    ...(includeRank
+      ? [{ ...RANK_SERIES, label: rankLabel, color: rankColor }]
       : []),
   ];
 
@@ -211,13 +228,13 @@ export function PerformanceScoresBySprintLineChart({
       }
       return next;
     });
-  }, [includeOverallScore, includeHoursAccumulated, includeStoryPoints, includeSkillSeries, overallScoreLabel, hoursAccumulatedLabel]);
+  }, [includeOverallScore, includeHoursAccumulated, includeStoryPoints, includeRank, includeSkillSeries, overallScoreLabel, hoursAccumulatedLabel, rankLabel]);
 
   useEffect(() => {
     setAnimated(false);
     const t = setTimeout(() => setAnimated(true), 120);
     return () => clearTimeout(t);
-  }, [entries, includeOverallScore, includeHoursAccumulated, includeStoryPoints, includeSkillSeries, visibleSeries]);
+  }, [entries, includeOverallScore, includeHoursAccumulated, includeStoryPoints, includeRank, includeSkillSeries, visibleSeries]);
 
   useEffect(() => {
     const element = chartContainerRef.current;
@@ -370,6 +387,12 @@ export function PerformanceScoresBySprintLineChart({
       Number.isFinite(entry.storyPoints) ? Number(entry.storyPoints) : 0,
     ),
   );
+  const maxRank = Math.max(
+    1,
+    ...entries.map((entry) =>
+      Number.isFinite(entry.rank) ? Number(entry.rank) : 0,
+    ),
+  );
   const gridTicks = [0, 0.25, 0.5, 0.75, 1];
 
   const getSeriesValue = (
@@ -390,6 +413,10 @@ export function PerformanceScoresBySprintLineChart({
       return Number.isFinite(entry.storyPoints) ? Number(entry.storyPoints) : 0;
     }
 
+    if (key === "rank") {
+      return Number.isFinite(entry.rank) ? Number(entry.rank) : Number.NaN;
+    }
+
     return entry[key];
   };
 
@@ -400,6 +427,18 @@ export function PerformanceScoresBySprintLineChart({
 
     if (key === "storyPoints") {
       return pT + cH - (Math.max(0, value) / maxStoryPoints) * cH;
+    }
+
+    if (key === "rank") {
+      if (!Number.isFinite(value) || value <= 0) {
+        return pT + cH;
+      }
+
+      if (maxRank <= 1) {
+        return pT;
+      }
+
+      return pT + ((value - 1) / (maxRank - 1)) * cH;
     }
 
     return (
@@ -435,13 +474,22 @@ export function PerformanceScoresBySprintLineChart({
     };
   });
 
-  const pathFor = (key: SeriesKey) =>
-    points
-      .map(
-        (point, index) =>
-          `${index === 0 ? "M" : "L"}${point.x.toFixed(1)},${point.ys[key].toFixed(1)}`,
-      )
+  const pathFor = (key: SeriesKey) => {
+    let started = false;
+
+    return points
+      .map((point) => {
+        if (!Number.isFinite(point.values[key]) || !Number.isFinite(point.ys[key])) {
+          started = false;
+          return "";
+        }
+
+        const command = started ? "L" : "M";
+        started = true;
+        return `${command}${point.x.toFixed(1)},${point.ys[key].toFixed(1)}`;
+      })
       .join(" ");
+  };
 
   const tooltipHeight = 18 + Math.max(visibleSeriesList.length, 1) * 16;
   const hoveredPoint = hovered !== null ? points[hovered] : null;
@@ -482,6 +530,10 @@ export function PerformanceScoresBySprintLineChart({
 
     if (key === "storyPoints") {
       return `${formatScoreValue(value)} SP`;
+    }
+
+    if (key === "rank") {
+      return Number.isFinite(value) ? `Rank ${Math.round(value)}` : "—";
     }
 
     return `${formatScoreValue(value)}%`;
@@ -676,18 +728,21 @@ export function PerformanceScoresBySprintLineChart({
                   }
                   strokeWidth="1"
                 />
-                {visibleSeriesList.map((series) => (
-                  <circle
-                    key={`${point.key}-${series.key}`}
-                    cx={point.x}
-                    cy={point.ys[series.key]}
-                    r={hovered === index ? 4.5 : 2.75}
-                    fill={series.color}
-                    stroke={Palette.navy}
-                    strokeWidth="1.1"
-                    style={{ opacity: animated ? 1 : 0, transition: "all 0.2s" }}
-                  />
-                ))}
+                {visibleSeriesList.map((series) =>
+                  Number.isFinite(point.values[series.key]) &&
+                  Number.isFinite(point.ys[series.key]) ? (
+                    <circle
+                      key={`${point.key}-${series.key}`}
+                      cx={point.x}
+                      cy={point.ys[series.key]}
+                      r={hovered === index ? 4.5 : 2.75}
+                      fill={series.color}
+                      stroke={Palette.navy}
+                      strokeWidth="1.1"
+                      style={{ opacity: animated ? 1 : 0, transition: "all 0.2s" }}
+                    />
+                  ) : null,
+                )}
                 {verticalLabels ? null : (
                   <text
                     x={point.labelX}
@@ -754,10 +809,14 @@ export function PerformanceScoresBySprintLineChart({
                 }}
               >
                 {visibleSeriesList.map((series) => {
-                  const delta = getScoreDelta(
+                  const rawDelta = getScoreDelta(
                     hoveredPoint.values[series.key],
                     previousPoint?.values[series.key] ?? null,
                   );
+                  const delta =
+                    series.key === "rank" && rawDelta !== null
+                      ? -rawDelta
+                      : rawDelta;
 
                   return (
                     <div

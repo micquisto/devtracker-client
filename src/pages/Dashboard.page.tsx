@@ -500,6 +500,7 @@ function buildMemberMonthlyTrend(
   sprints: DashboardSprintRow[],
   scores: DashboardPerformanceRow[],
   outputRows: MemberOutputRow[],
+  members: DashboardMemberRow[],
   memberId: string,
   currentMonth: number,
   activeSprintId: string | null,
@@ -551,6 +552,15 @@ function buildMemberMonthlyTrend(
       scoreValues.length === 0
         ? 0
         : scoreValues.reduce((sum, value) => sum + value, 0) / scoreValues.length;
+    const rank = getMemberRank(
+      memberId,
+      members,
+      scoresForSprints(
+        scores,
+        monthSprints.map((sprint) => sprint.id),
+      ),
+      true,
+    );
 
     return {
       id: `month-${month}`,
@@ -564,6 +574,7 @@ function buildMemberMonthlyTrend(
       overallScore: Math.round(score * 100) / 100,
       hoursAccumulated: Math.round(hours * 100) / 100,
       storyPoints: Math.round(points * 100) / 100,
+      rank,
     };
   });
 
@@ -1431,6 +1442,7 @@ export default function DashboardPage() {
             completedYearSprints,
             scores,
             memberOutputRows,
+            members,
             member.id,
             currentMonth,
             currentSprint?.id ?? null,
@@ -1911,6 +1923,7 @@ export default function DashboardPage() {
               includeOverallScore
               includeHoursAccumulated
               includeStoryPoints
+              includeRank
               includeSkillSeries={false}
               overallScoreLabel="Score"
               overallScoreColor={Palette.pink}
