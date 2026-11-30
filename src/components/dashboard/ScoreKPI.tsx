@@ -1,6 +1,82 @@
 import { useState, useEffect } from "react";
 import Card from "@/components/shared/Containers/Card";
-import { Semantic, Text } from "@/lib/theme";
+import { Palette, Semantic, Text } from "@/lib/theme";
+
+function ContributionDial({
+  percent,
+  caption,
+  color,
+}: {
+  percent: number | null;
+  caption?: string;
+  color: string;
+}) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setShow(true), 200);
+    return () => clearTimeout(timer);
+  }, []);
+  const radius = 36;
+  const circumference = 2 * Math.PI * radius;
+  const safe = percent === null ? 0 : Math.min(100, Math.max(0, percent));
+  const offset = circumference - (safe / 100) * circumference;
+  const label = percent === null ? "—" : `${percent.toFixed(2)}%`;
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+      <svg width="96" height="96" viewBox="0 0 96 96" aria-label={`Contribution ${label}`} role="img">
+        <circle
+          cx="48"
+          cy="48"
+          r={radius}
+          fill="none"
+          stroke="rgba(160,210,255,0.16)"
+          strokeWidth="8"
+        />
+        <circle
+          cx="48"
+          cy="48"
+          r={radius}
+          fill="none"
+          stroke={color}
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={show ? offset : circumference}
+          style={{
+            transform: "rotate(-90deg)",
+            transformOrigin: "48px 48px",
+            transition: "stroke-dashoffset 0.8s ease",
+          }}
+        />
+        <text
+          x="48"
+          y="48"
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fill={color}
+          fontFamily="'DM Mono',monospace"
+          fontSize="12"
+          fontWeight="800"
+        >
+          {label}
+        </text>
+      </svg>
+      {caption ? (
+        <span
+          style={{
+            fontSize: 11,
+            color: Text.subtle,
+            fontFamily: "'DM Sans',sans-serif",
+          }}
+        >
+          {caption}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 const ScoreKPI = ({
   label,
   value,
@@ -8,6 +84,12 @@ const ScoreKPI = ({
   color,
   delta,
   deltaLabel,
+  deltaSuffix = "%",
+  deltaLowerIsBetter = false,
+  centered = false,
+  dial,
+  rankMonths,
+  periods,
 }: {
   label: string;
   value: string | number;
@@ -15,13 +97,43 @@ const ScoreKPI = ({
   color: string;
   delta?: number;
   deltaLabel?: string;
+  deltaSuffix?: string;
+  deltaLowerIsBetter?: boolean;
+  centered?: boolean;
+  dial?: { percent: number | null; caption?: string } | null;
+  periods?: {
+    label: string;
+    value: string;
+    grade?: string;
+    emphasized?: boolean;
+    color?: string;
+    valueSize?: number;
+  }[] | null;
+  rankMonths?: {
+    previousLabel: string;
+    previousRank: number | null;
+    currentLabel: string;
+    currentRank: number | null;
+  } | null;
 }) => {
   const [show, setShow] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setShow(true), 200);
     return () => clearTimeout(t);
   }, []);
-  const up = (delta ?? 0) >= 0;
+  const deltaIncreased = (delta ?? 0) > 0;
+  const deltaImproved = deltaLowerIsBetter ? (delta ?? 0) < 0 : (delta ?? 0) >= 0;
+  const monthChange =
+    rankMonths?.previousRank != null && rankMonths.currentRank != null
+      ? rankMonths.previousRank - rankMonths.currentRank
+      : null;
+  const monthChangeUp = (monthChange ?? 0) > 0;
+  const centerContent =
+    centered || label === "Rank" || Boolean(periods?.length) || Boolean(dial);
+  const crownColor =
+    label === "Rank"
+      ? ({ 1: Palette.gold, 2: "#c5ced6", 3: "#cd7f32" } as const)[Number(value)]
+      : undefined;
   return (
     <Card
       style={{
@@ -29,6 +141,8 @@ const ScoreKPI = ({
         minWidth: 140,
         display: "flex",
         flexDirection: "column",
+        alignItems: centerContent ? "center" : "stretch",
+        textAlign: centerContent ? "center" : "left",
         gap: 8,
       }}
     >
@@ -38,13 +152,20 @@ const ScoreKPI = ({
           color: Text.muted,
           fontFamily: "'DM Sans',sans-serif",
           fontWeight: 600,
+          textAlign: centerContent ? "center" : "left",
         }}
       >
         {label}
       </div>
+      {dial ? (
+        <ContributionDial percent={dial.percent} caption={dial.caption} color={color} />
+      ) : null}
+      {!dial && (
       <div
         style={{
-          fontSize: 28,
+          position: "relative",
+          alignSelf: centerContent ? "center" : "flex-start",
+          fontSize: label === "Rank" ? 44 : periods?.length ? 22 : 28,
           fontWeight: 800,
           fontFamily: "'DM Mono',monospace",
           color,
@@ -55,30 +176,205 @@ const ScoreKPI = ({
           lineHeight: 1,
         }}
       >
-        {value}
+        {periods?.length ? (
+          <span
+            style={{
+              display: "flex",
+              alignItems: "flex-end",
+              justifyContent: "center",
+              gap: 18,
+            }}
+          >
+            {periods.map((period, index) => (
+              <span
+                key={`${period.label}-${index}`}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  textAlign: "center",
+                  gap: 6,
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: period.valueSize ?? (period.emphasized ? 34 : 18),
+                    color: period.color,
+                    lineHeight: 1,
+                  }}
+                >
+                  {period.value}
+                </span>
+                {period.grade && (
+                  <span
+                    style={{
+                      fontSize: period.emphasized ? 34 : 18,
+                      fontWeight: 700,
+                      fontFamily: "'DM Sans',sans-serif",
+                      color: period.color,
+                      letterSpacing: 0,
+                      lineHeight: 1,
+                    }}
+                  >
+                    {period.grade}
+                  </span>
+                )}
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 500,
+                    fontFamily: "'DM Sans',sans-serif",
+                    color: Text.subtle,
+                    letterSpacing: 0,
+                  }}
+                >
+                  {period.label}
+                </span>
+              </span>
+            ))}
+          </span>
+        ) : (
+          value
+        )}
+        {crownColor && (
+          <span
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              top: -8,
+              right: -14,
+              display: "inline-flex",
+              transform: "rotate(14deg)",
+              transformOrigin: "center",
+              lineHeight: 0,
+              pointerEvents: "none",
+            }}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24">
+              <path
+                fill={crownColor}
+                d="M5 16 3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"
+              />
+            </svg>
+          </span>
+        )}
       </div>
+      )}
+      {rankMonths && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexWrap: "nowrap",
+            gap: 8,
+            fontSize: 12,
+            lineHeight: 1.2,
+            fontFamily: "'DM Sans',sans-serif",
+            color: Palette.green,
+          }}
+        >
+          <span>
+            <span style={{ fontWeight: 700 }}>{rankMonths.currentLabel}</span>
+            {": Rank "}
+            {rankMonths.currentRank ?? "—"}
+          </span>
+          {monthChange !== null && (
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                fontWeight: 700,
+                fontFamily: "'DM Mono',monospace",
+                color:
+                  monthChange === 0
+                    ? Text.muted
+                    : monthChangeUp
+                      ? Semantic.positive
+                      : Semantic.negativeSoft,
+              }}
+            >
+              {monthChange === 0 ? (
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 12 12"
+                  aria-label="No change"
+                >
+                  <path
+                    d="M1.5 6h9"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              ) : (
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 2,
+                  }}
+                >
+                  <span>{monthChangeUp ? "\u25b2" : "\u25bc"}</span>
+                  <span>
+                    {monthChangeUp ? "+" : "-"}
+                    {Math.abs(monthChange)}
+                  </span>
+                </span>
+              )}
+            </span>
+          )}
+        </div>
+      )}
       {sub && (
         <div
           style={{
             fontSize: 11,
             color: Text.subtle,
             fontFamily: "'DM Sans',sans-serif",
+            textAlign: label === "Rank" ? "center" : "left",
           }}
         >
           {sub}
         </div>
       )}
       {delta !== undefined && (
-        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: centerContent ? "center" : "flex-start",
+            gap: 5,
+          }}
+        >
           <span
             style={{
               fontSize: 11,
               fontWeight: 700,
               fontFamily: "'DM Mono',monospace",
-              color: up ? Semantic.positive : Semantic.negativeSoft,
+              color:
+                delta === 0
+                  ? Text.muted
+                  : deltaImproved
+                    ? Semantic.positive
+                    : Semantic.negativeSoft,
             }}
           >
-            {up ? "\u25b2" : "\u25bc"} {Math.abs(delta)}%
+            {delta === 0 ? (
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-label="No change">
+                <path
+                  d="M1.5 6h9"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+            ) : (
+              `${deltaIncreased ? "\u25b2" : "\u25bc"} ${Math.abs(delta)}${deltaSuffix}`
+            )}
           </span>
           <span
             style={{

@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { BackgroundProcessProvider, SprintSyncProvider } from "@/contexts";
+import { BackgroundProcessProvider, SprintSyncProvider, useSprintSync } from "@/contexts";
 import {
   DashboardPage,
   LoginPage,
@@ -11,6 +11,7 @@ import {
   AccountabilitiesPage,
   TasksListPage,
   SprintBacklogsPage,
+  SprintIncompletesPage,
   PlanningPokerPage,
   TestPage,
   AppFlowPage,
@@ -74,6 +75,7 @@ const NAV: NavEntry[] = [
     children: [
       { id: "scrum-sprint", label: "Sprint" },
       { id: "scrum-sprint-backlogs", label: "Sprint Backlogs" },
+      { id: "scrum-sprint-incompletes", label: "Sprint Incompletes" },
       { id: "scrum-tasks-list", label: "Tasks List" },
       { id: "scrum-story-points", label: "Story Points" },
       { id: "scrum-planning-poker", label: "Planning Poker" },
@@ -570,6 +572,9 @@ function TopBar({
   onLogout: () => void;
 }) {
   const label = NAV_ITEMS.find((n) => n.id === active)?.label || "Dashboard";
+  const { isSyncing, syncProgressPercent, syncProgressPlacement } = useSprintSync();
+  const showHeaderSync =
+    isSyncing && syncProgressPlacement === "header";
   return (
     <div className="app-topbar" style={{
       height: 56, display: "flex", alignItems: "center", justifyContent: "space-between",
@@ -658,6 +663,35 @@ function TopBar({
           Logout
         </button>
       </div>
+      {showHeaderSync ? (
+        <div
+          aria-label="Syncing data"
+          aria-valuemax={100}
+          aria-valuemin={0}
+          aria-valuenow={syncProgressPercent ?? 0}
+          role="progressbar"
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 3,
+            background: "rgba(0, 200, 255, 0.16)",
+            overflow: "hidden",
+            pointerEvents: "none",
+          }}
+        >
+          <div
+            style={{
+              height: "100%",
+              width: `${Math.max(syncProgressPercent ?? 0, 8)}%`,
+              background: "linear-gradient(90deg, #00c8ff, #00e5a0)",
+              boxShadow: "0 0 10px rgba(0, 200, 255, 0.65)",
+              transition: "width 0.25s ease",
+            }}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -692,6 +726,10 @@ function PageContent({ active }: { active: string }) {
 
   if (active === "scrum-sprint-backlogs") {
     return <SprintBacklogsPage />;
+  }
+
+  if (active === "scrum-sprint-incompletes") {
+    return <SprintIncompletesPage />;
   }
 
   if (active === "scrum-tasks-list") {

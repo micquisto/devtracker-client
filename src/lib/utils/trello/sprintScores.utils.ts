@@ -71,6 +71,16 @@ function isPlannedOrAdhocSpType(
   return spType === "planned" || spType === "adhoc";
 }
 
+/** Blocked work outside Current Sprint and In Development counts as done. */
+export function isBlockedTaskCountedAsDone(task: {
+  sp_type: string;
+  trello_list_name?: string | null;
+}): boolean {
+  if (task.sp_type !== "blocked") return false;
+  const listName = normalizeLabel(task.trello_list_name ?? "");
+  return listName !== "current sprint" && listName !== "in development";
+}
+
 function isCompletedTaskList(listName: string): boolean {
   const normalizedListName = normalizeLabel(listName);
 
@@ -115,7 +125,8 @@ export function buildMemberSprintScoreRows(
   );
 
   for (const task of tasks) {
-    if (!task.assigned_to || !isPlannedOrAdhocSpType(task.sp_type)) {
+    const blockedDone = isBlockedTaskCountedAsDone(task);
+    if (!task.assigned_to || (!isPlannedOrAdhocSpType(task.sp_type) && !blockedDone)) {
       continue;
     }
 
@@ -143,7 +154,7 @@ export function buildMemberSprintScoreRows(
       existing.total_adhoc_count += 1;
     }
 
-    if (isCompletedTaskList(task.trello_list_name)) {
+    if (blockedDone || isCompletedTaskList(task.trello_list_name)) {
       existing.completed_story_points += getCompletedStoryPoints(task);
       if (weightedStoryPointsEnabled) {
         existing.weighted_story_points += getWeightedStoryPoints(task);
@@ -282,6 +293,7 @@ export async function replaceSprintScores(
 export async function replaceMembersSprintScores(
   sprintId: string,
   memberRows: MemberSprintScoreComputedRow[],
+  options?: { retainOtherMembers?: boolean },
 ): Promise<{ upserted: number; deleted: number }> {
   const existingRows = await getExistingMemberSprintScores(sprintId);
   const existingByMemberId = new Map(
@@ -289,9 +301,11 @@ export async function replaceMembersSprintScores(
   );
   const incomingMemberIds = new Set(memberRows.map((row) => row.member_id));
 
-  const staleMemberIds = existingRows
-    .filter((row) => !incomingMemberIds.has(row.member_id))
-    .map((row) => row.member_id);
+  const staleMemberIds = options?.retainOtherMembers
+    ? []
+    : existingRows
+        .filter((row) => !incomingMemberIds.has(row.member_id))
+        .map((row) => row.member_id);
 
   let deleted = 0;
 
@@ -354,6 +368,43 @@ export async function replaceMembersSprintScores(
   };
 }
 
+export async function upsertMemberSprintScore(
+  sprintId: string,
+  sprintStatus: string,
+  tasks: SprintScoreTaskRow[],
+  memberId: string,
+  sprint?: { id: string; start_date: string },
+  weightedStoryPointsCutoffStartDate?: string | null,
+): Promise<void> {
+  const memberTasks = tasks.filter((task) => task.assigned_to === memberId);
+  const taskScoreRows = await getSprintTaskScoreRejectRows(sprintId);
+  const sprintRef =
+    sprint ??
+    ((
+      await getSupabaseRows<{ id: string; start_date: string }>("sprints", {
+        select: "id,start_date",
+        eq: { id: sprintId },
+      })
+    )[0] ?? { id: sprintId, start_date: "" });
+  const cutoffStartDate =
+    weightedStoryPointsCutoffStartDate === undefined
+      ? await getWeightedStoryPointsCutoffStartDate()
+      : weightedStoryPointsCutoffStartDate;
+  const memberRows = buildMemberSprintScoreRows(
+    memberTasks,
+    taskScoreRows,
+    sprintStatus,
+    sprintRef,
+    cutoffStartDate,
+  ).filter((row) => row.member_id === memberId);
+
+  if (memberRows.length === 0) return;
+
+  await replaceMembersSprintScores(sprintId, memberRows, {
+    retainOtherMembers: true,
+  });
+}
+
 export async function replaceSprintAndMemberScores(
   sprintId: string,
   sprintStatus: string,
@@ -361,6 +412,7 @@ export async function replaceSprintAndMemberScores(
   trelloCards?: TrelloSprintCard[],
   sprint?: { id: string; start_date: string },
   weightedStoryPointsCutoffStartDate?: string | null,
+  blockedTasksCountOverride?: number,
 ): Promise<void> {
   const taskScoreRows = await getSprintTaskScoreRejectRows(sprintId);
   const sprintRef =
@@ -382,7 +434,9 @@ export async function replaceSprintAndMemberScores(
     sprintRef,
     cutoffStartDate,
   );
-  const blockedTasksCount = await resolveSprintBlockedTasksCount(trelloCards);
+  const blockedTasksCount =
+    blockedTasksCountOverride ??
+    (await resolveSprintBlockedTasksCount(trelloCards));
 
   await replaceSprintScores(sprintId, memberRows, blockedTasksCount);
   await replaceMembersSprintScores(sprintId, memberRows);

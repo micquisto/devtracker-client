@@ -231,6 +231,46 @@ export async function clearSprintTaskScores(
   return { deleted: data?.length ?? 0 };
 }
 
+export async function replaceMemberSprintTaskScores(
+  sprintId: string,
+  month: number | null,
+  memberId: string,
+  cards: TrelloSprintCard[] = [],
+): Promise<void> {
+  const eligibleTasks = (await getSprintTasksForScoring(sprintId)).filter(
+    (task) => task.assigned_to === memberId,
+  );
+  const trelloCardsById = buildTrelloCardsById(cards);
+  const rows = eligibleTasks.map((task) =>
+    mapTaskToSprintTaskScoreRow(
+      task,
+      sprintId,
+      month,
+      trelloCardsById.get(task.trello_card_id) ?? null,
+    ),
+  );
+
+  const { error: deleteError } = await supabase
+    .from("sprint_task_scores")
+    .delete()
+    .eq("sprint_id", sprintId)
+    .eq("member_id", memberId);
+
+  if (deleteError) {
+    throw deleteError;
+  }
+
+  if (rows.length === 0) return;
+
+  const { error: insertError } = await supabase
+    .from("sprint_task_scores")
+    .insert(rows);
+
+  if (insertError) {
+    throw insertError;
+  }
+}
+
 export async function replaceSprintTaskScores(
   sprintId: string,
   month: number | null,

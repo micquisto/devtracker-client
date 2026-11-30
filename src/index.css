@@ -110,7 +110,24 @@ input[type="date"]:disabled {
 }
 
 select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' stroke='%238be9ff' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.7'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 12px center !important;
+  background-size: 12px 12px !important;
   color-scheme: dark;
+  padding-right: 36px !important;
+}
+
+select::-ms-expand {
+  display: none;
+}
+
+.requirements-data-select-arrow,
+.sprint-next-select-arrow {
+  display: none !important;
 }
 
 select option,

@@ -86,6 +86,10 @@ export function StoryPointsHoursLineChart({
 }: StoryPointsHoursLineChartProps) {
   const [animated, setAnimated] = useState(false);
   const [hovered, setHovered] = useState<number | null>(null);
+  const [visibleSeries, setVisibleSeries] = useState({
+    storyPoints: true,
+    hours: true,
+  });
   const chartFrameRef = useRef<HTMLDivElement | null>(null);
   const [frameWidth, setFrameWidth] = useState(560);
 
@@ -187,6 +191,15 @@ export function StoryPointsHoursLineChart({
       .map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p[key].toFixed(1)}`)
       .join(" ");
 
+  const showStoryPoints = visibleSeries.storyPoints;
+  const showHours = visibleSeries.hours;
+  const toggleSeries = (key: "storyPoints" | "hours") => {
+    setVisibleSeries((current) => {
+      const visibleCount = Number(current.storyPoints) + Number(current.hours);
+      if (current[key] && visibleCount <= 1) return current;
+      return { ...current, [key]: !current[key] };
+    });
+  };
   const storyPath = pathFor("storyY");
   const hoursPath = pathFor("hoursY");
   const gridTicks = [0, 0.25, 0.5, 0.75, 1];
@@ -282,32 +295,50 @@ export function StoryPointsHoursLineChart({
           flexWrap: "wrap" as const,
         }}
       >
-        {[
-          [Palette.cyan, "Completed story points"],
-          [Palette.gold, "Hours spent"],
-        ].map(([c, l]) => (
-          <div
-            key={l}
-            style={{ display: "flex", alignItems: "center", gap: 5 }}
-          >
-            <div
+        {(
+          [
+            ["storyPoints", Palette.cyan, "Completed story points"],
+            ["hours", Palette.gold, "Hours spent"],
+          ] as const
+        ).map(([key, seriesColor, seriesLabel]) => {
+          const isVisible = visibleSeries[key];
+          return (
+            <label
+              key={key}
               style={{
-                width: 18,
-                height: 2,
-                background: c,
-                borderRadius: 99,
-              }}
-            />
-            <span
-              style={{
-                ...chartLegendStyle,
-                color: Text.muted,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+                cursor: "pointer",
+                userSelect: "none",
+                opacity: isVisible ? 1 : 0.45,
               }}
             >
-              {l}
-            </span>
-          </div>
-        ))}
+              <input
+                type="checkbox"
+                checked={isVisible}
+                onChange={() => toggleSeries(key)}
+                style={{
+                  width: 14,
+                  height: 14,
+                  accentColor: seriesColor,
+                  cursor: "pointer",
+                }}
+              />
+              <div
+                style={{
+                  width: 18,
+                  height: 2,
+                  background: seriesColor,
+                  borderRadius: 99,
+                }}
+              />
+              <span style={{ ...chartLegendStyle, color: Text.muted }}>
+                {seriesLabel}
+              </span>
+            </label>
+          );
+        })}
       </div>
 
       <div
@@ -398,24 +429,24 @@ export function StoryPointsHoursLineChart({
               );
             })}
 
-            <text
-              x={pL}
-              y={12}
-              fill={Palette.cyan}
-              {...chartLabelSvgProps}
-            >
-              SP
-            </text>
-            <text
-              x={W - pR}
-              y={12}
-              textAnchor="end"
-              fill={Palette.gold}
-              {...chartLabelSvgProps}
-            >
-              HRS
-            </text>
+            {showStoryPoints ? (
+              <text x={pL} y={12} fill={Palette.cyan} {...chartLabelSvgProps}>
+                SP
+              </text>
+            ) : null}
+            {showHours ? (
+              <text
+                x={W - pR}
+                y={12}
+                textAnchor="end"
+                fill={Palette.gold}
+                {...chartLabelSvgProps}
+              >
+                HRS
+              </text>
+            ) : null}
 
+            {showStoryPoints ? (
             <path
               d={storyPath}
               fill="none"
@@ -428,6 +459,8 @@ export function StoryPointsHoursLineChart({
                 transition: "opacity 0.45s ease",
               }}
             />
+            ) : null}
+            {showHours ? (
             <path
               d={hoursPath}
               fill="none"
@@ -441,6 +474,7 @@ export function StoryPointsHoursLineChart({
                 transition: "opacity 0.45s ease 0.08s",
               }}
             />
+            ) : null}
 
             {points.map((p, i) => (
               <g key={p.key} onMouseEnter={() => setHovered(i)}>
@@ -454,24 +488,28 @@ export function StoryPointsHoursLineChart({
                   }
                   strokeWidth="1"
                 />
-                <circle
-                  cx={p.x}
-                  cy={p.storyY}
-                  r={hovered === i ? 5 : 3}
-                  fill={Palette.cyan}
-                  stroke={Palette.navy}
-                  strokeWidth="1.2"
-                  style={{ opacity: animated ? 1 : 0, transition: "all 0.2s" }}
-                />
-                <circle
-                  cx={p.x}
-                  cy={p.hoursY}
-                  r={hovered === i ? 5 : 3}
-                  fill={Palette.gold}
-                  stroke={Palette.navy}
-                  strokeWidth="1.2"
-                  style={{ opacity: animated ? 1 : 0, transition: "all 0.2s" }}
-                />
+                {showStoryPoints ? (
+                  <circle
+                    cx={p.x}
+                    cy={p.storyY}
+                    r={hovered === i ? 5 : 3}
+                    fill={Palette.cyan}
+                    stroke={Palette.navy}
+                    strokeWidth="1.2"
+                    style={{ opacity: animated ? 1 : 0, transition: "all 0.2s" }}
+                  />
+                ) : null}
+                {showHours ? (
+                  <circle
+                    cx={p.x}
+                    cy={p.hoursY}
+                    r={hovered === i ? 5 : 3}
+                    fill={Palette.gold}
+                    stroke={Palette.navy}
+                    strokeWidth="1.2"
+                    style={{ opacity: animated ? 1 : 0, transition: "all 0.2s" }}
+                  />
+                ) : null}
                 {verticalLabels ? null : (
                   <text
                     x={p.x}
@@ -530,37 +568,41 @@ export function StoryPointsHoursLineChart({
                   boxShadow: "0 8px 24px rgba(0,0,0,0.35)",
                 }}
               >
-                <div
-                  style={{
-                    fontSize: 11,
-                    fontFamily: "'DM Mono',monospace",
-                    fontWeight: 800,
-                    color: Palette.cyan,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {formatChartValue(hoveredPoint.storyPointsDone)} SP done
-                  <span style={{ color: getDeltaColor(storyDelta), marginLeft: 6 }}>
-                    {formatDeltaLabel(storyDelta)}
-                    {getDeltaArrow(storyDelta)}
-                  </span>
-                </div>
-                <div
-                  style={{
-                    marginTop: 4,
-                    fontSize: 11,
-                    fontFamily: "'DM Mono',monospace",
-                    fontWeight: 800,
-                    color: Palette.gold,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {formatChartValue(hoveredPoint.hoursSpent)} hrs spent
-                  <span style={{ color: getDeltaColor(hoursDelta), marginLeft: 6 }}>
-                    {formatDeltaLabel(hoursDelta)}
-                    {getDeltaArrow(hoursDelta)}
-                  </span>
-                </div>
+                {showStoryPoints ? (
+                  <div
+                    style={{
+                      fontSize: 11,
+                      fontFamily: "'DM Mono',monospace",
+                      fontWeight: 800,
+                      color: Palette.cyan,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {formatChartValue(hoveredPoint.storyPointsDone)} SP done
+                    <span style={{ color: getDeltaColor(storyDelta), marginLeft: 6 }}>
+                      {formatDeltaLabel(storyDelta)}
+                      {getDeltaArrow(storyDelta)}
+                    </span>
+                  </div>
+                ) : null}
+                {showHours ? (
+                  <div
+                    style={{
+                      marginTop: showStoryPoints ? 4 : 0,
+                      fontSize: 11,
+                      fontFamily: "'DM Mono',monospace",
+                      fontWeight: 800,
+                      color: Palette.gold,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {formatChartValue(hoveredPoint.hoursSpent)} hrs spent
+                    <span style={{ color: getDeltaColor(hoursDelta), marginLeft: 6 }}>
+                      {formatDeltaLabel(hoursDelta)}
+                      {getDeltaArrow(hoursDelta)}
+                    </span>
+                  </div>
+                ) : null}
                 {previousPoint ? null : (
                   <div
                     style={{

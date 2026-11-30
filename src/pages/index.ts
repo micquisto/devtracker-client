@@ -6,6 +6,7 @@ export { default as StatisticsPage } from "./Accountabilities/Statistics.page";
 export { default as AccountabilitiesPage } from "./Accountabilities/Accountabilities.page";
 export { default as TasksListPage } from "./Scrum/TasksList.page";
 export { default as SprintBacklogsPage } from "./Scrum/SprintBacklogs.page";
+export { default as SprintIncompletesPage } from "./Scrum/SprintIncompletes.page";
 export { default as PlanningPokerPage } from "./Scrum/PlanningPoker.page";
 export { default as TestPage } from "./Test.page";
 export { default as AppFlowPage } from "./AppFlow.page";

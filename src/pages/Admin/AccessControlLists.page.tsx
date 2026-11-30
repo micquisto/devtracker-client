@@ -33,6 +33,7 @@ const ACCESS_CONTROL_TREE: AccessControlResource[] = [
     children: [
       { id: "scrum-sprint", label: "Sprint" },
       { id: "scrum-sprint-backlogs", label: "Sprint Backlogs" },
+      { id: "scrum-sprint-incompletes", label: "Sprint Incompletes" },
       { id: "scrum-tasks-list", label: "Tasks List" },
       { id: "scrum-story-points", label: "Story Points" },
       { id: "scrum-planning-poker", label: "Planning Poker" },

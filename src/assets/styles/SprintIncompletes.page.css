@@ -1,0 +1,558 @@
+.sprint-incompletes-header {
+  margin-bottom: 18px;
+  text-align: left;
+  width: 100%;
+}
+
+.sprint-incompletes-header-top {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.sprint-incompletes-header-actions {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.sprint-incompletes-update-table {
+  background: transparent;
+  border: 1px solid rgba(0, 200, 255, 0.55);
+  border-radius: 10px;
+  color: #8be9ff;
+  cursor: pointer;
+  font-family: "DM Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 10px 14px;
+}
+
+.sprint-incompletes-update-table:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.sprint-incompletes-table-status {
+  color: #8be9ff;
+  font-family: "DM Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  margin: 0 0 12px;
+  text-align: left;
+}
+
+.sprint-incompletes-header h1 {
+  color: #e8f4ff;
+  font-family: "DM Sans", sans-serif;
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1.05;
+  margin: 4px 0 0;
+  text-align: left;
+  width: 100%;
+}
+
+.sprint-incompletes-header .sprint-backlogs-subtitle {
+  max-width: none;
+  text-align: left;
+  width: 100%;
+}
+
+.sprint-incompletes-controls {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  width: 100%;
+}
+
+.sprint-incompletes-page-size {
+  align-items: center;
+  display: flex;
+  flex-direction: row;
+  flex-shrink: 0;
+  gap: 12px;
+  margin-left: 0;
+}
+
+.sprint-incompletes-page-size label,
+.sprint-incompletes-list-filter {
+  align-items: center;
+  color: rgba(180, 215, 255, 0.8);
+  display: flex;
+  font-family: "DM Mono", monospace;
+  font-size: 11px;
+  font-weight: 800;
+  gap: 8px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.sprint-incompletes-page-size select {
+  appearance: none;
+  background: rgba(8, 16, 34, 0.9)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' stroke='%238be9ff' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.7'/%3E%3C/svg%3E")
+    right 10px center / 12px no-repeat;
+  border: 1px solid rgba(100, 180, 255, 0.28);
+  border-radius: 10px;
+  color: #e8f8ff;
+  font-family: "DM Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  min-width: 88px;
+  padding: 8px 32px 8px 12px;
+  text-transform: none;
+}
+
+.sprint-incompletes-list-filter {
+  flex-shrink: 0;
+  position: relative;
+}
+
+.sprint-incompletes-list-filter button {
+  background: rgba(8, 16, 34, 0.9)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' stroke='%238be9ff' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.7'/%3E%3C/svg%3E")
+    right 10px center / 12px no-repeat;
+  border: 1px solid rgba(100, 180, 255, 0.28);
+  border-radius: 10px;
+  color: #e8f8ff;
+  cursor: pointer;
+  font-family: "DM Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  max-width: 280px;
+  min-width: 220px;
+  overflow: hidden;
+  padding: 8px 32px 8px 12px;
+  text-align: left;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.sprint-incompletes-list-menu {
+  background: rgba(8, 16, 34, 0.98);
+  border: 1px solid rgba(0, 200, 255, 0.35);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  left: 42px;
+  max-height: 320px;
+  overflow: auto;
+  padding: 8px;
+  position: absolute;
+  top: calc(100% + 6px);
+  width: 280px;
+  z-index: 30;
+}
+
+.sprint-incompletes-list-menu label {
+  align-items: center;
+  border-radius: 8px;
+  color: #e8f4ff;
+  cursor: pointer;
+  display: flex;
+  font-family: "DM Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  gap: 8px;
+  letter-spacing: 0;
+  padding: 7px 8px;
+  text-transform: none;
+}
+
+.sprint-incompletes-list-menu label:hover {
+  background: rgba(0, 200, 255, 0.1);
+}
+
+.sprint-incompletes-list-menu input {
+  accent-color: #00c8ff;
+  margin: 0;
+}
+
+.sprint-incompletes-filters {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 0;
+}
+
+.sprint-incompletes-filter {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(100, 180, 255, 0.22);
+  border-radius: 999px;
+  color: rgba(190, 220, 255, 0.88);
+  cursor: pointer;
+  font-family: "DM Mono", monospace;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 8px 12px;
+}
+
+.sprint-incompletes-filter.is-active {
+  background: rgba(0, 200, 255, 0.16);
+  border-color: rgba(0, 200, 255, 0.7);
+  color: #e8f8ff;
+}
+
+.sprint-incompletes-table-wrap {
+  overflow: auto;
+  border: 1px solid rgba(100, 180, 255, 0.16);
+  border-radius: 16px;
+  background: rgba(8, 16, 34, 0.72);
+}
+
+.sprint-incompletes-table {
+  border-collapse: collapse;
+  min-width: 1480px;
+  width: 100%;
+}
+
+.sprint-incompletes-table th,
+.sprint-incompletes-table td {
+  padding: 12px 14px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.sprint-incompletes-table th {
+  color: rgba(150, 200, 240, 0.8);
+  font-family: "DM Mono", monospace;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 1px solid rgba(100, 180, 255, 0.16);
+}
+
+.sprint-incompletes-table td {
+  color: #e8f4ff;
+  font-family: "DM Sans", sans-serif;
+  font-size: 14px;
+  border-bottom: 1px solid rgba(100, 180, 255, 0.08);
+}
+
+.sprint-incompletes-table tbody tr {
+  cursor: pointer;
+}
+
+.sprint-incompletes-table tbody tr:hover td {
+  background: rgba(0, 200, 255, 0.08);
+}
+
+.sprint-incompletes-table td:first-child {
+  font-family: "DM Mono", monospace;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sprint-incompletes-cell {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  min-width: 140px;
+}
+
+.sprint-incompletes-cell input,
+.sprint-incompletes-cell select {
+  background: rgba(8, 16, 34, 0.9);
+  border: 1px solid rgba(100, 180, 255, 0.28);
+  border-radius: 8px;
+  color: #e8f4ff;
+  color-scheme: dark;
+  font-family: "DM Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  min-width: 0;
+  padding: 6px 8px;
+  width: 100%;
+}
+
+.sprint-incompletes-cell input:disabled,
+.sprint-incompletes-cell select:disabled {
+  opacity: 0.55;
+}
+
+.sprint-incompletes-pagination {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  margin-top: 14px;
+}
+
+.sprint-incompletes-pagination > span,
+.sprint-incompletes-pagination strong {
+  color: rgba(180, 215, 255, 0.8);
+  font-family: "DM Mono", monospace;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sprint-incompletes-pagination-actions {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.sprint-incompletes-pagination-actions button {
+  background: rgba(0, 200, 255, 0.12);
+  border: 1px solid rgba(0, 200, 255, 0.35);
+  border-radius: 999px;
+  color: #8be9ff;
+  cursor: pointer;
+  font-family: "DM Mono", monospace;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 7px 12px;
+  text-transform: uppercase;
+}
+
+.sprint-incompletes-pagination-actions button:disabled {
+  background: transparent;
+  border-color: rgba(100, 180, 255, 0.16);
+  color: rgba(180, 215, 255, 0.35);
+  cursor: default;
+}
+
+.sprint-incompletes-dialog {
+  background: rgba(8, 16, 34, 0.98);
+  border: 1px solid rgba(0, 200, 255, 0.35);
+  border-radius: 20px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  max-height: min(860px, calc(100vh - 48px));
+  max-width: 860px;
+  overflow: hidden;
+  width: min(860px, 100%);
+}
+
+.sprint-incompletes-dialog .sprint-backlogs-modal-header {
+  align-items: flex-start;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 20px 22px 0;
+}
+
+.sprint-incompletes-dialog h2 {
+  color: #e8f4ff;
+  font-family: "DM Sans", sans-serif;
+  font-size: 24px;
+  line-height: 1.15;
+  margin: 4px 0 0;
+}
+
+.sprint-incompletes-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow: auto;
+  padding: 18px 22px 24px;
+}
+
+.sprint-incompletes-dialog-body h3 {
+  color: rgba(180, 220, 255, 0.9);
+  font-family: "DM Mono", monospace;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  margin: 0 0 8px;
+  text-transform: uppercase;
+}
+
+.sprint-incompletes-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sprint-incompletes-label,
+.sprint-incompletes-member {
+  border-radius: 999px;
+  color: #08111f;
+  font-family: "DM Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 4px 10px;
+}
+
+.sprint-incompletes-member {
+  background: rgba(0, 200, 255, 0.18);
+  color: #d9f6ff;
+}
+
+.sprint-incompletes-attachments {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sprint-incompletes-image img {
+  border-radius: 12px;
+  display: block;
+  max-height: 360px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.sprint-incompletes-file {
+  color: #8be9ff;
+  font-family: "DM Sans", sans-serif;
+  font-weight: 700;
+}
+
+.sprint-incompletes-fields {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+
+.sprint-incompletes-field,
+.sprint-incompletes-field-status {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(100, 180, 255, 0.12);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 12px;
+}
+
+.sprint-incompletes-field-status {
+  grid-column: 1 / -1;
+}
+
+.sprint-incompletes-field span {
+  color: rgba(160, 200, 235, 0.75);
+  font-family: "DM Mono", monospace;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.sprint-incompletes-powerup-points {
+  font-size: 0.82em;
+  font-weight: 700;
+  letter-spacing: 0;
+  margin-left: 4px;
+  text-transform: none;
+}
+
+.sprint-incompletes-field input,
+.sprint-incompletes-field select {
+  background: rgba(8, 16, 34, 0.9);
+  border: 1px solid rgba(100, 180, 255, 0.28);
+  border-radius: 8px;
+  color: #e8f4ff;
+  color-scheme: dark;
+  font-family: "DM Sans", sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  padding: 8px 10px;
+  width: 100%;
+}
+
+.sprint-incompletes-field input:disabled,
+.sprint-incompletes-field select:disabled {
+  opacity: 0.55;
+}
+
+.sprint-incompletes-dialog-footer {
+  border-top: 1px solid rgba(100, 180, 255, 0.16);
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 18px;
+}
+
+.sprint-incompletes-progress {
+  background: rgba(0, 200, 255, 0.16);
+  height: 4px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.sprint-incompletes-progress > span {
+  background: linear-gradient(90deg, #00c8ff, #7af0ff);
+  display: block;
+  height: 100%;
+  transition: width 0.25s ease;
+}
+
+.sprint-incompletes-progress.is-busy > span {
+  animation: sprint-incompletes-progress-slide 1.1s ease-in-out infinite;
+  width: 40% !important;
+}
+
+@keyframes sprint-incompletes-progress-slide {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(280%);
+  }
+}
+
+.sprint-incompletes-dialog-footer-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: flex-end;
+  padding: 14px 22px 0;
+}
+
+.sprint-incompletes-dialog-footer button {
+  background: #00c8ff;
+  border: 0;
+  border-radius: 10px;
+  color: #041018;
+  cursor: pointer;
+  font-family: "DM Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 10px 16px;
+}
+
+.sprint-incompletes-dialog-footer button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.sprint-incompletes-dialog-footer-row span {
+  color: #8be9ff;
+  font-family: "DM Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sprint-incompletes-dialog-footer-row span.is-error {
+  color: #ff8d8d;
+}
+
+@media (max-width: 640px) {
+  .sprint-incompletes-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .sprint-incompletes-dialog {
+    border-radius: 0;
+    max-height: 100dvh;
+    max-width: none;
+    width: 100%;
+  }
+}

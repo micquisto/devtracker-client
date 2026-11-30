@@ -22,16 +22,21 @@ import {
 import "@/assets/styles/Sprint.page.css";
 
 export type SprintSyncTrigger = "manual" | "auto" | "scheduled";
+export type SprintSyncProgressPlacement = "floating" | "header";
 
 type RunSyncOptions = {
   sprintId?: string;
   sprintStatus?: string;
+  memberId?: string;
+  scopeToMember?: boolean;
   trigger?: SprintSyncTrigger;
+  progressPlacement?: SprintSyncProgressPlacement;
 };
 
 type SprintSyncContextValue = {
   isSyncing: boolean;
   syncProgressPercent: number | null;
+  syncProgressPlacement: SprintSyncProgressPlacement;
   syncVersion: number;
   lastError: string | null;
   lastMessage: string | null;
@@ -62,6 +67,8 @@ export function SprintSyncProvider({
   const [syncProgressPercent, setSyncProgressPercent] = useState<number | null>(
     null,
   );
+  const [syncProgressPlacement, setSyncProgressPlacement] =
+    useState<SprintSyncProgressPlacement>("floating");
   const [syncVersion, setSyncVersion] = useState(0);
   const [lastError, setLastError] = useState<string | null>(null);
   const [lastMessage, setLastMessage] = useState<string | null>(null);
@@ -70,6 +77,11 @@ export function SprintSyncProvider({
 
   const runSync = useCallback(async (options: RunSyncOptions = {}) => {
     const trigger = options.trigger ?? "manual";
+    const scopeToMember = Boolean(options.scopeToMember && options.memberId);
+    const progressPlacement =
+      scopeToMember && options.progressPlacement === "header"
+        ? "header"
+        : "floating";
 
     if (
       (trigger === "scheduled" || trigger === "auto") &&
@@ -110,6 +122,7 @@ export function SprintSyncProvider({
 
     isSyncingRef.current = true;
     setIsSyncing(true);
+    setSyncProgressPlacement(progressPlacement);
     setSyncProgressPercent(0);
     setLastError(null);
 
@@ -120,6 +133,7 @@ export function SprintSyncProvider({
           syncCurrentSprintTasks({
             sprintId: options.sprintId,
             sprintStatus: options.sprintStatus,
+            memberId: scopeToMember ? options.memberId : undefined,
             onProgress: ({ percent }) => {
               setSyncProgressPercent(percent);
             },
@@ -143,6 +157,7 @@ export function SprintSyncProvider({
       isSyncingRef.current = false;
       setIsSyncing(false);
       setSyncProgressPercent(null);
+      setSyncProgressPlacement("floating");
       void refreshProcesses();
     }
   }, [autoSyncEnabled, refreshProcesses, patchProcess]);
@@ -210,17 +225,26 @@ export function SprintSyncProvider({
     () => ({
       isSyncing,
       syncProgressPercent,
+      syncProgressPlacement,
       syncVersion,
       lastError,
       lastMessage,
       runSync,
     }),
-    [isSyncing, syncProgressPercent, syncVersion, lastError, lastMessage, runSync],
+    [
+      isSyncing,
+      syncProgressPercent,
+      syncProgressPlacement,
+      syncVersion,
+      lastError,
+      lastMessage,
+      runSync,
+    ],
   );
 
   return (
     <SprintSyncContext.Provider value={value}>
-      {isSyncing ? (
+      {isSyncing && syncProgressPlacement !== "header" ? (
         <button
           aria-expanded={!syncIndicatorCollapsed}
           aria-label={

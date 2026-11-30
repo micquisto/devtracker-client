@@ -31,6 +31,7 @@ export type PerformanceScoresBySprintPoint = {
   professionalism: number;
   overallScore?: number | null;
   hoursAccumulated?: number | null;
+  storyPoints?: number | null;
 };
 
 type SeriesKey =
@@ -41,7 +42,8 @@ type SeriesKey =
   | "velocity"
   | "professionalism"
   | "overallScore"
-  | "hoursAccumulated";
+  | "hoursAccumulated"
+  | "storyPoints";
 
 const BASE_SERIES: Array<{
   key: Exclude<SeriesKey, "overallScore" | "hoursAccumulated">;
@@ -66,6 +68,12 @@ const HOURS_SERIES: { key: "hoursAccumulated"; label: string; color: string } = 
   key: "hoursAccumulated",
   label: "Hours Accumulated",
   color: "#67e8f9",
+};
+
+const STORY_POINTS_SERIES: { key: "storyPoints"; label: string; color: string } = {
+  key: "storyPoints",
+  label: "Story Points",
+  color: Palette.cyan,
 };
 
 const LABEL_MAX_LINES = Math.max(CHART_LABEL_MAX_LINES, 5);
@@ -141,6 +149,13 @@ type PerformanceScoresBySprintLineChartProps = {
   glowFilterId?: string;
   includeOverallScore?: boolean;
   includeHoursAccumulated?: boolean;
+  includeStoryPoints?: boolean;
+  includeSkillSeries?: boolean;
+  overallScoreLabel?: string;
+  overallScoreColor?: string;
+  hoursAccumulatedLabel?: string;
+  hoursAccumulatedColor?: string;
+  storyPointsColor?: string;
   emptyPreviousLabel?: string;
   emptyEntriesLabel?: string;
   verticalLabels?: boolean;
@@ -151,14 +166,28 @@ export function PerformanceScoresBySprintLineChart({
   glowFilterId = "performanceScoresBySprintGlow",
   includeOverallScore = false,
   includeHoursAccumulated = false,
+  includeStoryPoints = false,
+  includeSkillSeries = true,
+  overallScoreLabel = "Overall Score",
+  overallScoreColor = OVERALL_SERIES.color,
+  hoursAccumulatedLabel = "Hours Accumulated",
+  hoursAccumulatedColor = HOURS_SERIES.color,
+  storyPointsColor = STORY_POINTS_SERIES.color,
   emptyPreviousLabel = "No previous sprint",
   emptyEntriesLabel = "No sprint data for the selected period.",
   verticalLabels = false,
 }: PerformanceScoresBySprintLineChartProps) {
   const SERIES: Array<{ key: SeriesKey; label: string; color: string }> = [
-    ...(includeOverallScore ? [OVERALL_SERIES] : []),
-    ...BASE_SERIES,
-    ...(includeHoursAccumulated ? [HOURS_SERIES] : []),
+    ...(includeOverallScore
+      ? [{ ...OVERALL_SERIES, label: overallScoreLabel, color: overallScoreColor }]
+      : []),
+    ...(includeSkillSeries ? BASE_SERIES : []),
+    ...(includeStoryPoints
+      ? [{ ...STORY_POINTS_SERIES, color: storyPointsColor }]
+      : []),
+    ...(includeHoursAccumulated
+      ? [{ ...HOURS_SERIES, label: hoursAccumulatedLabel, color: hoursAccumulatedColor }]
+      : []),
   ];
 
   const [animated, setAnimated] = useState(false);
@@ -182,13 +211,13 @@ export function PerformanceScoresBySprintLineChart({
       }
       return next;
     });
-  }, [includeOverallScore, includeHoursAccumulated]);
+  }, [includeOverallScore, includeHoursAccumulated, includeStoryPoints, includeSkillSeries, overallScoreLabel, hoursAccumulatedLabel]);
 
   useEffect(() => {
     setAnimated(false);
     const t = setTimeout(() => setAnimated(true), 120);
     return () => clearTimeout(t);
-  }, [entries, includeOverallScore, includeHoursAccumulated, visibleSeries]);
+  }, [entries, includeOverallScore, includeHoursAccumulated, includeStoryPoints, includeSkillSeries, visibleSeries]);
 
   useEffect(() => {
     const element = chartContainerRef.current;
@@ -215,6 +244,9 @@ export function PerformanceScoresBySprintLineChart({
   const showHoursAxis =
     includeHoursAccumulated &&
     visibleSeries.hoursAccumulated !== false;
+  const hoursAxisColor =
+    SERIES.find((series) => series.key === "hoursAccumulated")?.color ??
+    HOURS_SERIES.color;
 
   const toggleSeries = (key: SeriesKey) => {
     setVisibleSeries((current) => {
@@ -332,6 +364,12 @@ export function PerformanceScoresBySprintLineChart({
       Number.isFinite(entry.hoursAccumulated) ? Number(entry.hoursAccumulated) : 0,
     ),
   );
+  const maxStoryPoints = Math.max(
+    1,
+    ...entries.map((entry) =>
+      Number.isFinite(entry.storyPoints) ? Number(entry.storyPoints) : 0,
+    ),
+  );
   const gridTicks = [0, 0.25, 0.5, 0.75, 1];
 
   const getSeriesValue = (
@@ -348,12 +386,20 @@ export function PerformanceScoresBySprintLineChart({
         : 0;
     }
 
+    if (key === "storyPoints") {
+      return Number.isFinite(entry.storyPoints) ? Number(entry.storyPoints) : 0;
+    }
+
     return entry[key];
   };
 
   const getSeriesY = (value: number, key: SeriesKey): number => {
     if (key === "hoursAccumulated") {
       return pT + cH - (Math.max(0, value) / maxHours) * cH;
+    }
+
+    if (key === "storyPoints") {
+      return pT + cH - (Math.max(0, value) / maxStoryPoints) * cH;
     }
 
     return (
@@ -432,6 +478,10 @@ export function PerformanceScoresBySprintLineChart({
   const formatSeriesTooltipValue = (key: SeriesKey, value: number): string => {
     if (key === "hoursAccumulated") {
       return `${formatScoreValue(value)} hrs`;
+    }
+
+    if (key === "storyPoints") {
+      return `${formatScoreValue(value)} SP`;
     }
 
     return `${formatScoreValue(value)}%`;
@@ -566,7 +616,7 @@ export function PerformanceScoresBySprintLineChart({
                       x={W - pR + 6}
                       y={y + 3}
                       textAnchor="start"
-                      fill={HOURS_SERIES.color}
+                      fill={hoursAxisColor}
                       {...chartLabelSvgProps}
                     >
                       {formatScoreValue(maxHours * tick)}
@@ -589,7 +639,7 @@ export function PerformanceScoresBySprintLineChart({
                 x={W - pR}
                 y={12}
                 textAnchor="end"
-                fill={HOURS_SERIES.color}
+                fill={hoursAxisColor}
                 {...chartLabelSvgProps}
               >
                 HRS

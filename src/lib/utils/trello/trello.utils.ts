@@ -441,14 +441,7 @@ export async function getTrelloSprintCards(
   for (const board of boards) {
     const lists = await getTrelloBoardLists(board.id);
     const members = await getTrelloBoardMembers(board.id);
-    const [customFields, boardPlugins] = await Promise.all([
-      getTrelloBoardCustomFields(board.id),
-      getTrelloBoardPlugins(board.id),
-    ]);
-    const storyPointPluginIds = getTrelloStoryPointsPluginIds();
-    const boardUsesStoryPointPowerUp = boardPlugins.some((plugin) =>
-      storyPointPluginIds.includes(plugin.idPlugin),
-    );
+    const customFields = await getTrelloBoardCustomFields(board.id);
     const targetLists = lists.filter((list) => {
       if (selectedListIds.has(list.id)) return true;
       if (selectedListIds.size) return false;
@@ -462,12 +455,6 @@ export async function getTrelloSprintCards(
     });
 
     for (const list of targetLists) {
-      const listStoryPointSource =
-        storyPointSource === "auto" && boardUsesStoryPointPowerUp
-          ? isForPlanningTrelloList(list.name)
-            ? "auto"
-            : "pluginOnly"
-          : storyPointSource;
       const cards = await getOpenTrelloListCards(list.id);
 
       for (const card of cards) {
@@ -486,7 +473,7 @@ export async function getTrelloSprintCards(
           customFieldNames,
           currentSprintListName,
           storyPointFieldNames,
-          storyPointSource: listStoryPointSource,
+          storyPointSource,
         });
 
         if (isDateInRange(sprintCard.movedToCurrentSprintAt, dateRange)) {
@@ -673,24 +660,11 @@ function resolveCustomFieldValue(
   return item.value?.date ?? item.value?.text ?? null;
 }
 
-function getStoryPointsFromCardData(
+function readCustomFieldStoryPoints(
   customFields: TrelloCustomField[],
   customFieldItems: TrelloCustomFieldItem[],
-  pluginData: TrelloPluginData[],
   storyPointFieldNames: string[],
-  storyPointSource: TrelloStoryPointReadSource = "auto",
 ): number | null {
-  if (storyPointSource !== "customFieldOnly") {
-    const pluginStoryPoints = getStoryPointsFromPluginData(pluginData);
-    if (pluginStoryPoints !== null) {
-      return pluginStoryPoints;
-    }
-  }
-
-  if (storyPointSource === "pluginOnly") {
-    return null;
-  }
-
   const storyPointField = customFields.find((field) =>
     storyPointFieldNames.some(
       (name) => normalizeName(field.name) === normalizeName(name),
@@ -704,11 +678,41 @@ function getStoryPointsFromCardData(
       ? resolveCustomFieldValue(storyPointField, storyPointItem)
       : null;
 
-  if (customFieldValue !== null && !Number.isNaN(Number(customFieldValue))) {
-    return Number(customFieldValue);
+  if (customFieldValue === null || customFieldValue === "") return null;
+  const parsed = Number(customFieldValue);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/** Custom field first. Power-Up points are used only when that field is empty. */
+function getStoryPointsFromCardData(
+  customFields: TrelloCustomField[],
+  customFieldItems: TrelloCustomFieldItem[],
+  pluginData: TrelloPluginData[],
+  storyPointFieldNames: string[],
+  storyPointSource: TrelloStoryPointReadSource = "auto",
+): number | null {
+  if (storyPointSource !== "pluginOnly") {
+    const customFieldStoryPoints = readCustomFieldStoryPoints(
+      customFields,
+      customFieldItems,
+      storyPointFieldNames,
+    );
+    if (customFieldStoryPoints !== null) {
+      return customFieldStoryPoints;
+    }
   }
 
-  return null;
+  if (storyPointSource === "customFieldOnly") {
+    return null;
+  }
+
+  return getStoryPointsFromPluginData(pluginData);
+}
+
+export function getTrelloPluginStoryPoints(
+  pluginData: TrelloPluginData[] | null | undefined,
+): number | null {
+  return getStoryPointsFromPluginData(pluginData ?? []);
 }
 
 function getStoryPointsFromPluginData(pluginData: TrelloPluginData[]): number | null {
