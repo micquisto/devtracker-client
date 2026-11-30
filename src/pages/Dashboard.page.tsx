@@ -1007,43 +1007,71 @@ const MEMBER_DASHBOARD_LOADING_MESSAGES = [
   "Aggregating reports...",
 ];
 
-function MemberDashboardLoadingText() {
-  const [message, setMessage] = useState(
-    () =>
-      MEMBER_DASHBOARD_LOADING_MESSAGES[
-        Math.floor(Math.random() * MEMBER_DASHBOARD_LOADING_MESSAGES.length)
-      ] ?? MEMBER_DASHBOARD_LOADING_MESSAGES[0],
+function nextMemberDashboardLoadingMessage(current: string): string {
+  const choices = MEMBER_DASHBOARD_LOADING_MESSAGES.filter(
+    (item) => item !== current,
   );
-  const [fading, setFading] = useState(false);
+  return (
+    choices[Math.floor(Math.random() * choices.length)] ??
+    MEMBER_DASHBOARD_LOADING_MESSAGES[0]
+  );
+}
+
+function MemberDashboardLoadingText() {
+  const [typed, setTyped] = useState("");
 
   useEffect(() => {
-    let fadeTimeoutId = 0;
-    const intervalId = window.setInterval(() => {
-      setFading(true);
-      fadeTimeoutId = window.setTimeout(() => {
-        setMessage((current) => {
-          const choices = MEMBER_DASHBOARD_LOADING_MESSAGES.filter(
-            (item) => item !== current,
-          );
-          return (
-            choices[Math.floor(Math.random() * choices.length)] ?? current
-          );
-        });
-        setFading(false);
-      }, 220);
-    }, 700);
+    let timeoutId = 0;
+    let cancelled = false;
+    let message =
+      MEMBER_DASHBOARD_LOADING_MESSAGES[
+        Math.floor(Math.random() * MEMBER_DASHBOARD_LOADING_MESSAGES.length)
+      ] ?? MEMBER_DASHBOARD_LOADING_MESSAGES[0];
+    let index = 0;
+    let deleting = false;
+
+    const schedule = (delay: number) => {
+      timeoutId = window.setTimeout(tick, delay);
+    };
+
+    const tick = () => {
+      if (cancelled) return;
+
+      if (!deleting) {
+        index += 1;
+        setTyped(message.slice(0, index));
+        if (index >= message.length) {
+          deleting = true;
+          schedule(700);
+          return;
+        }
+        schedule(46);
+        return;
+      }
+
+      index -= 1;
+      setTyped(message.slice(0, Math.max(index, 0)));
+      if (index <= 0) {
+        deleting = false;
+        message = nextMemberDashboardLoadingMessage(message);
+        schedule(160);
+        return;
+      }
+      schedule(24);
+    };
+
+    schedule(46);
 
     return () => {
-      window.clearInterval(intervalId);
-      window.clearTimeout(fadeTimeoutId);
+      cancelled = true;
+      window.clearTimeout(timeoutId);
     };
   }, []);
 
   return (
-    <div
-      className={`member-dashboard-loading__text${fading ? " is-fading" : ""}`}
-    >
-      {message}
+    <div className="member-dashboard-loading__text" aria-live="polite">
+      <span>{typed}</span>
+      <span className="member-dashboard-loading__caret" aria-hidden="true" />
     </div>
   );
 }

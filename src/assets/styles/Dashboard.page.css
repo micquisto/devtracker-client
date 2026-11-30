@@ -19,17 +19,30 @@
 }
 
 .member-dashboard-loading__text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 18em;
   color: #00c8ff;
   font-family: "DM Mono", monospace;
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.03em;
-  opacity: 1;
-  transition: opacity 0.22s ease;
+  text-align: left;
 }
 
-.member-dashboard-loading__text.is-fading {
-  opacity: 0;
+.member-dashboard-loading__caret {
+  width: 2px;
+  height: 1.05em;
+  margin-left: 3px;
+  background: #00c8ff;
+  animation: member-dashboard-caret 0.8s steps(1) infinite;
+}
+
+@keyframes member-dashboard-caret {
+  50% {
+    opacity: 0;
+  }
 }
 
 @media (max-width: 1180px) {
