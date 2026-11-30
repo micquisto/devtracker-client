@@ -10,20 +10,6 @@
   }
 }
 
-@keyframes member-dashboard-load-flash {
-  0% {
-    opacity: 0;
-  }
-
-  40% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 1;
-  }
-}
-
 .member-dashboard-loading {
   display: flex;
   align-items: center;
@@ -38,7 +24,12 @@
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.03em;
-  animation: member-dashboard-load-flash 0.5s ease;
+  opacity: 1;
+  transition: opacity 0.22s ease;
+}
+
+.member-dashboard-loading__text.is-fading {
+  opacity: 0;
 }
 
 @media (max-width: 1180px) {

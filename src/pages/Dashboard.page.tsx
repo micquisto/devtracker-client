@@ -1014,24 +1014,35 @@ function MemberDashboardLoadingText() {
         Math.floor(Math.random() * MEMBER_DASHBOARD_LOADING_MESSAGES.length)
       ] ?? MEMBER_DASHBOARD_LOADING_MESSAGES[0],
   );
+  const [fading, setFading] = useState(false);
 
   useEffect(() => {
+    let fadeTimeoutId = 0;
     const intervalId = window.setInterval(() => {
-      setMessage((current) => {
-        const choices = MEMBER_DASHBOARD_LOADING_MESSAGES.filter(
-          (item) => item !== current,
-        );
-        return (
-          choices[Math.floor(Math.random() * choices.length)] ?? current
-        );
-      });
-    }, 500);
+      setFading(true);
+      fadeTimeoutId = window.setTimeout(() => {
+        setMessage((current) => {
+          const choices = MEMBER_DASHBOARD_LOADING_MESSAGES.filter(
+            (item) => item !== current,
+          );
+          return (
+            choices[Math.floor(Math.random() * choices.length)] ?? current
+          );
+        });
+        setFading(false);
+      }, 220);
+    }, 700);
 
-    return () => window.clearInterval(intervalId);
+    return () => {
+      window.clearInterval(intervalId);
+      window.clearTimeout(fadeTimeoutId);
+    };
   }, []);
 
   return (
-    <div key={message} className="member-dashboard-loading__text">
+    <div
+      className={`member-dashboard-loading__text${fading ? " is-fading" : ""}`}
+    >
       {message}
     </div>
   );
